@@ -8,6 +8,12 @@ evaluations through the same library.  2026-12-11.  All five corpora, 197
 problems; `tests/corpus.sh` keeps these counts as floors.  The table is the
 run before `eq_factor` was fixed (195 problems); the fix is below it.
 
+`corpus/algebra2.txt` (2026-12-12, the chains of FlowCE PR #7) adds 31
+exercises: csolve/cfactor, a polynomial from its zeros, quotient and
+remainder, degree, vertex form, completing the square and arithmetic with i.
+With it the corpus is 228 problems, 211 with steps, 926 lines proved, 101
+unproved and none wrong; `tests/corpus.sh` keeps those floors.
+
 | tag | problems | with steps | no steps | median steps | median ms |
 |---|---|---|---|---|---|
 | derivative | 45 | 45 | 0 | 5 | 1 |

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The step corpus as a check: its parser and checker tests, the five
+# The step corpus as a check: its parser and checker tests, the six
 # corpora through build/giac-flow-steps, the line checker and the chain
 # checker.  The counts are floors measured on giac-flow; a change that loses a
 # chain or a proved line fails here, and one that gains raises the floor by
@@ -20,10 +20,11 @@ CORPUS="$ROOT/corpus"
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 
-# the floors (2026-12-11, giac-flow over GeoGebra's Giac 1176b28)
-PROBLEMS=197
-WITH_STEPS=180
-LINES_PROVED=785
+# the floors (2026-12-12, giac-flow over GeoGebra's Giac 1176b28, and
+# the algebra 2 chains of FlowCE PR #7)
+PROBLEMS=228
+WITH_STEPS=211
+LINES_PROVED=926
 
 passed=0
 failed=0
@@ -36,7 +37,7 @@ else
     fail "parser and checker tests: $(tail -n 5 "$OUT/unit.log" | tr '\n' ' ')"
 fi
 
-for c in core guide guide2 known units; do
+for c in core guide guide2 known units algebra2; do
     python3 "$CORPUS/steps.py" run "$CORPUS/corpus/$c.txt" --out "$OUT/$c" > "$OUT/run-$c.log" 2>&1 ||
         fail "run $c: $(tail -n 3 "$OUT/run-$c.log" | tr '\n' ' ')"
 done

@@ -1,0 +1,35 @@
+# Algebra 2 chains from FlowCE PR #7: complex zeros and cfactor, a
+# polynomial from its zeros, division, degree, vertex form, completing
+# the square, factor's reasons and answer signs, and arithmetic with i.
+# One problem per line: tag<TAB>expression.
+complex-zeros	csolve(x^3-1=0)
+complex-zeros	csolve(x^4-81=0)
+complex-zeros	csolve(x^5-x=0)
+complex-zeros	csolve(x^2+2*x+5=0)
+complex-zeros	cfactor(x^2+2*x+5)
+complex-zeros	cfactor(x^6-64)
+poly-from-zeros	expand((x-3)*(x-5))
+poly-from-zeros	expand((x-1)*(x+1)*(x-(2+3*i))*(x-(2-3*i)))
+poly-from-zeros	pcoeff([1,-1,2+3*i,2-3*i])
+poly-from-zeros	pcoeff([1,2,3,4,5])
+division	quo(x^3-2*x^2+4,x-3)
+division	rem(x^6-1,x+1)
+division	quorem(x^3-2*x^2+4,x-3)
+division	quo(6*x^3-x^2+4,3*x+1)
+degree	degree(3*x^2-x^5+2)
+degree	degree((x+1)^2*(x-3))
+vertex	canonical_form(-2*x^2+8*x-3)
+vertex	canonical_form(x^2+3*x+1)
+complete-square	solve(x^2+6*x+2=0)
+complete-square	solve(x^2+2*x+5=0)
+factor	factor(x^2-5*x+6)
+factor	factor(12*y^2+x^2+7*x*y)
+factor	factor(25*x^4-49)
+factor	factor(4-x^2*y^2)
+factor	factor(2*x^2-3)
+complex-arith	(1+i)^2
+complex-arith	i^7
+complex-arith	1/i
+complex-arith	sqrt(-12)
+complex-arith	conj(3+2*i)
+complex-arith	abs(3+4*i)

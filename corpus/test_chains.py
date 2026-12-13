@@ -100,6 +100,15 @@ class Chain(unittest.TestCase):
                   "steps": [{"title": None, "math": "x=(5+1)/2"}]}
         self.assertIsNone(end_problem(record, lambda expr: "1"))
 
+    def test_end_skips_a_list_of_solutions(self):
+        record = {"answer": "[]",
+                  "steps": [{"title": "The discriminant", "math": "2^2-4*1*5=-16"},
+                            {"title": "The discriminant is negative: no real solution",
+                             "math": "(-16)<0"}]}
+        self.assertIsNone(end_problem(record, lambda expr: "-16"))
+        record["answer"] = "list[-1,1]"
+        self.assertIsNone(end_problem(record, lambda expr: "1"))
+
     def test_check_runs_the_shape_and_the_end(self):
         record = {"expr": "integrate(x,x)", "ok": True, "input": "integrate(x,x)",
                   "answer": "x^2/2",

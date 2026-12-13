@@ -143,6 +143,8 @@ def end_problem(record, probe):
     answer = (record.get("answer") or "").strip()
     if not answer or "=" in answer or answer.startswith(("converges", "diverges")):
         return None
+    if answer.startswith(("[", "list[")):  # solve's list, [] when none is real
+        return None
     answer = answer.split("~")[0].strip()
     for step in reversed(record["steps"]):
         if (step.get("title") or "").strip().lower().startswith("check"):

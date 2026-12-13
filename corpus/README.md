@@ -7,7 +7,7 @@ from `bintana-giac-flow`, the Bintana library over giac-flow, where it was
 first measured against FlowCE's own host build.
 
 `tests/corpus.sh` runs it as a check (Linux and macOS CI): the checkers'
-tests, the five corpora through `build/giac-flow-steps`, the line checker and
+tests, the six corpora through `build/giac-flow-steps`, the line checker and
 the chain checker, against floors measured on giac-flow.  `GiacFlow.Verify` in
 the Bintana library ports the same checks (start, end, claim and numeric
 line); the Bintana application calls it from its dialog after
@@ -84,10 +84,11 @@ with no steps.  `results/` is ignored by git; a measured report is
 
 ## Status
 
-On giac-flow (`RESULTS.md`): 180 of 197 problems get steps; the line checker
-proves 785 identity clauses and leaves 87 unproved, with none wrong; the chain
-checker finds no problem.  The refusals are honest (non-elementary
-integrals, `e^x=x`, a three-variable factorisation, units), except three:
+On giac-flow (`RESULTS.md`, plus `corpus/algebra2.txt`): 211 of 228 problems
+get steps; the line checker proves 926 identity clauses and leaves 101
+unproved, with none wrong; the chain checker finds no problem.  The refusals
+are honest (non-elementary integrals, `e^x=x`, a three-variable
+factorisation, units), except three:
 the two `grad` exercises, which the calculator read as `diff(f,[x,y])`, and
 one limit of a power whose exponent and base both depend on `x`.  The
 **former wrong chains** (`corpus/known.txt`) are refused: `dsolve` gets no
