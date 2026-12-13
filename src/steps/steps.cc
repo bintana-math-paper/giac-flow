@@ -730,10 +730,13 @@ gen steps_epow(const gen & g,GIAC_CONTEXT){
 static NOINL gen rn(const gen & g){ return bigp(g)?g:steps_epow(ratnormal(g,CTX),CTX); }
 // the radicands of g's fractional powers (normal over two of them, giac's algebraic extensions, took
 // 4.7 MB and 20 s on the PC for sqrt(sin x)/(sqrt(sin x)+sqrt(cos x)); ratnormal over one leaves
-// sqrt(3)^2 or x+2x: normal for it)
+// sqrt(3)^2 or x+2x: normal for it).  A radicand under two roots counts twice: normal of
+// x^(1/3)+x^(1/6) or x^(1/2)+x^(1/4) is instant on the PC, minutes on the calculator, where its
+// memory ran out and the app quit (the steps of the integral of (x^4+1)/(x^6+1), u = x^6+1:
+// (u-1)^(1/3) and (u-1)^(1/6))
 static NOINL int nrad(const gen & g){
   vecteur rs,ps=lop(g,at_pow);
-  for (const_iterateur it=ps.begin();it!=ps.end();++it){ const gen & a=it->_SYMBptr->feuille; if (a.type==_VECT && a[1].type==_FRAC && !equalposcomp(rs,a[0])) rs.push_back(a[0]); }
+  for (const_iterateur it=ps.begin();it!=ps.end();++it){ const gen & a=it->_SYMBptr->feuille; if (a.type==_VECT && a[1].type==_FRAC){ const gen k=makevecteur(a[0],a[1]._FRACptr->den); if (!equalposcomp(rs,k)) rs.push_back(k); } }
   return rs.size();
 }
 // ratnormal, then normal if shorter over one radicand: 3/(8x^2 sqrt(x)), not (x+2x)/(8x^2 sqrt(x) x)
