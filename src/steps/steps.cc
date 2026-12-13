@@ -4537,6 +4537,15 @@ gen steps_app(const gen & g,const char ** msg,GIAC_CONTEXT){
 
 static NOINL gen el_norm(const gen & g);
 static NOINL bool poly_quo(const gen & e,gen & n,gen & d); // (DeltaCE, below: a division typed)
+static NOINL gen cc(const gen & g); // (complex-arith, below: the problem as its lines write it)
+static NOINL gen cfx(const gen & g);
+// (device-qa) i, or the square root of a negative number, in g: arithmetic with i, its problem as typed (giac
+// evaluates (3+2i)/(1-4i) at once: the page's heading was its value)
+static NOINL bool cxin(const gen & g){
+  const vecteur v=lop(g,at_sqrt);
+  EACH(it,v) if (spos(-arg(*it))) return true;
+  return has_i(g);
+}
 // the problem as typed (mergek without its rewrites: one denominator, 1/(n(n+2)), not 1/n/(n+2))
 static NOINL bool dsubst(const gen & g,gen & F,gen & x,gen & n,gen & a); // (below)
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
@@ -4568,7 +4577,9 @@ gen steps_problem(const gen & input0,GIAC_CONTEXT){
     return e.is_symb_of_sommet(at_equal) || rel_of(e)?symbolic(e._SYMBptr->sommet,makesequence(ev(arg(e,0)),ev(arg(e,1)))):ev(e); // (DeltaCE: 3x-5 < 7, not 7 > 3x-5)
   }
   if (input.is_symb_of_sommet(at_equal) || rel_of(input)){ ctx_=contextptr; if (!lop(input,at_logb).empty()) return el_norm(input); return symbolic(input._SYMBptr->sommet,makesequence(ev(arg(input,0)),ev(arg(input,1)))); } // (DeltaCE: typed alone; a log with its base as typed, log_2(x+1) = 3, not ln(x+1)/ln(2) = 3)
-  ctx_=contextptr; raw_=true;
+  ctx_=contextptr;
+  if (lidnt(input).empty() && cxin(input)) return cfx(cc(input)); // (device-qa: arithmetic with i)
+  raw_=true;
   gen in=input;
   if (is(in,at_of) && arg(in).type==_VECT && arg(in)._VECTptr->size()==2 && arg(in,1).type==_VECT){ // area(x-x^2,...): the arguments too
     vecteur w=*arg(in,1)._VECTptr;
@@ -6777,6 +6788,291 @@ static NOINL bool impl_steps(const gen & input){
   return true;
 }
 
+// ---------------------------------------------------------------- arithmetic with i (complex-arith)
+// Numbers only, i typed: a value is a pair (re, im). A line is an equation written, not evaluated: its terms are
+// built as symbolic products and sums, which giac prints as written (a negative factor in parentheses: cw).
+// cL_ the left side of the lines being written, cP_ the right side written last (a line that says what the one
+// before did is dropped), cT_ the title a first continuation line takes.
+// A part that is not a+bi yet is worked out first (R_PART, a step deeper).
+struct cz { gen r,m; };
+static gen * cL_,* cP_;
+static NOINL gen cfx(const gen & g){ // g as text, -1*i written -i
+  const std::string s=pr(g);
+  std::string t;
+  for (size_t k=0;k<s.size();++k){ t+=s[k]; if (!strncmp(s.c_str()+k,"-1*i",4)) k+=2; }
+  return txt(t);
+}
+static NOINL void CP(int r,const char * f,const gen & a,const gen & b=zero,const gen & c=zero,const gen & d=zero,const gen & e=zero,const gen & g=zero){ // PL, with -1*i written -i
+  S(r,cfx(line(f,a,b,c,d,e,g)));
+}
+static unsigned short cT_;
+static NOINL bool cq(const gen & g){ return g.type==_INT_ || g.type==_ZINT || (g.type==_FRAC && g._FRACptr->num.type<_CPLX); } // (a fraction of whole numbers, not (1+i)/2)
+static NOINL bool chas(const gen & g);
+static NOINL bool cnum(const gen & g,gen & v){ // a number: 3, 1/2
+  v=is(g,at_division) && !chas(g)?ev(g):g; // (a quotient of numbers is one; review-fixes: not 3i/(4i), worked out)
+  return cq(v);
+}
+static NOINL bool cterm(const gen & g,cz & z){ // a number, i, k*i, or their negatives
+  if (cnum(g,z.r)){ z.m=zero; return true; }
+  if (g==cst_i){ z.r=zero; z.m=plus_one; return true; }
+  if (is(g,at_neg) && cterm(arg(g),z)){ z.r=evn(z.r); z.m=evn(z.m); return true; }
+  if (is(g,at_prod) && arg(g).type==_VECT && arg(g)._VECTptr->size()==2){
+    const gen a=arg(g,0),b=arg(g,1);
+    if (cnum(a,z.m) && b==cst_i){ z.r=zero; return true; }
+    if (cnum(b,z.m) && a==cst_i){ z.r=zero; return true; }
+  }
+  return false;
+}
+static NOINL bool csimple(const gen & g,cz & z){ // already a+bi: a real term and an imaginary one
+  if (cterm(g,z)) return true;
+  const bool m=is(g,at_binary_minus);
+  cz p,q;
+  if (!(m || is(g,at_plus)) || arg(g).type!=_VECT || arg(g)._VECTptr->size()!=2 || !cterm(arg(g,0),p) || !cterm(arg(g,1),q)) return false;
+  if (!((is_zero(p.m) && is_zero(q.r)) || (is_zero(p.r) && is_zero(q.m)))) return false;
+  z.r=eva(p.r,m?evn(q.r):q.r); z.m=eva(p.m,m?evn(q.m):q.m);
+  return true;
+}
+static NOINL gen cpl(const vecteur & v){ return v.empty()?zero:v.size()>1?SYMV(at_plus,v):v[0]; } // the sum as written
+static NOINL gen cm(const gen & c,int k){ // c*i^k as written
+  if (!k) return c;
+  const gen t=k>1?txt("i^2"):cst_i;
+  if (k==1 && !isnum(c)){ // (restore) a number, i, then the root, as the console: 4*i*sqrt(3), -5*i*sqrt(2) (not 4*sqrt(3)*i, (-5*sqrt(2))*i)
+    vecteur f,g;
+    flat(at_prod,c,f);
+    gen n=1;
+    EACH(it,f) if (isnum(*it)) n=evm(n,*it); else g.push_back(*it);
+    const bool m=spos(-n);
+    if (m) n=evn(n);
+    g.insert(g.begin(),t);
+    if (!is_one(n)) g.insert(g.begin(),n);
+    const gen r=prodof(g);
+    return m?SYM(at_neg,r):r;
+  }
+  return is_one(c)?t:SYM2(at_prod,c,t);
+}
+static NOINL gen cg(const cz & z){ // a+bi as written
+  vecteur v;
+  if (!is_zero(z.r) || is_zero(z.m)) v.push_back(z.r);
+  if (!is_zero(z.m)) v.push_back(cm(z.m,1));
+  return cpl(v);
+}
+static NOINL gen cpa(const gen & g,const char * t){ std::string s("("); s+=pr(g); s+=')'; s+=t; return txt(s); } // (g)t as a name
+static NOINL gen cw(const gen & g){ return negp(g)?cpa(g,""):g; } // a factor: (-4*i)
+static NOINL gen cc(const gen & g){ // g as the lines write it: a-b as a+(-b), i^n
+  cz z;
+  if (csimple(g,z)) return cg(z);
+  if (g.type!=_SYMB) return g;
+  if (is(g,at_pow) && arg(g,0)==cst_i) return txt("i^"+pr(arg(g,1)));
+  if (arg(g).type!=_VECT) return symbolic(g._SYMBptr->sommet,cc(arg(g)));
+  vecteur v;
+  const vecteur & w=*arg(g)._VECTptr;
+  const bool s=is(g,at_plus) || is(g,at_binary_minus);
+  unsigned k=0; // (restore) the operands a+bi of a sum in parentheses: (2+3i)+(4-5i), not 2+3i+4-5i; the
+  EACH(it,w){   // parser took the first group's into the sum (2, 3i, (4-5i)): a number and an i term before
+    gen c=cc(*it); // groups only are put back in one
+    if (s && csimple(*it,z) && !is_zero(z.r) && !is_zero(z.m)){ c=cpa(c,""); ++k; }
+    v.push_back(c);
+  }
+  cz p,q;
+  if (k && k+2==w.size() && is(g,at_plus) && cterm(w[0],p) && cterm(w[1],q) && is_zero(p.m) && is_zero(q.r) && !is_zero(q.m)){
+    v[1]=cpa(SYM2(at_plus,v[0],v[1]),"");
+    v.erase(v.begin());
+  }
+  return is(g,at_binary_minus)?SYM2(at_plus,v[0],SYM(at_neg,v[1])):symbolic(g._SYMBptr->sommet,gen(v,_SEQ__VECT));
+}
+static NOINL void cset(const gen & L,int r0){ *cL_=L; *cP_=L; cT_=r0; } // the left side; r0 the title of a continuation as first line
+static NOINL void cl(const gen & R,int r){ // L=R, unless it says what the line before did
+  if (R==*cP_) return;
+  CP(cT_ && r==R_ALINE?cT_:r,"%0=%1",*cL_,R);
+  cT_=0; *cP_=R;
+}
+static NOINL bool cx(const gen & g,cz & z);
+static NOINL bool cpart(const gen & x,cz & z){ // x as a+bi: its own steps first
+  if (csimple(x,z)) return true;
+  if (depth_>3) return false;
+  CP(R_PART,"%0",cc(x));
+  ++depth_; const bool ok=cx(x,z); --depth_;
+  return ok;
+}
+static NOINL gen cdt(const gen & a,const gen & b,const gen & c,const gen & d,bool m){ return nrm(m?a*b-c*d:a*b+c*d); } // ab-cd, ab+cd
+struct ct { gen c; bool im; };
+static NOINL int cts(const cz & a,ct * t){ // the terms of a+bi: 1 or 2
+  int n=0;
+  if (!is_zero(a.r) || is_zero(a.m)){ t[n].c=a.r; t[n].im=false; ++n; }
+  if (!is_zero(a.m)){ t[n].c=a.m; t[n].im=true; ++n; }
+  return n;
+}
+// a times b: every term by every term, i^2 = -1, like terms; conjugates: a^2+b^2
+static NOINL cz cmul(const cz & a,const cz & b){
+  cz r;
+  r.r=cdt(a.r,b.r,a.m,b.m,true); r.m=cdt(a.r,b.m,a.m,b.r,false);
+  const gen L=SYM2(at_prod,cg(a),cw(cg(b)));
+  if (!is_zero(a.r) && !is_zero(a.m) && zn(a.r-b.r) && zn(a.m+b.m)){
+    CP(R_CXCJP,"%0=$1^2+$2^2=%3+%4=%5",L,a.r,a.m,cdt(a.r,a.r,zero,zero,false),cdt(a.m,a.m,zero,zero,false),cg(r));
+    return r;
+  }
+  cset(L,R_CXFOIL);
+  ct x[2],y[2];
+  const int nx=cts(a,x),ny=cts(b,y);
+  for (int pass=0;pass<3;++pass){
+    vecteur v;
+    for (int i=0;i<nx;++i) for (int j=0;j<ny;++j){
+      const int k=x[i].im+y[j].im;
+      const gen c=cdt(x[i].c,y[j].c,zero,zero,false);
+      v.push_back(!pass?SYM2(at_prod,cm(x[i].c,x[i].im),cw(cm(y[j].c,y[j].im))):pass>1 && k>1?SYM2(at_prod,c,txt("(-1)")):cm(c,k));
+    }
+    cl(cpl(v),pass?pass>1?R_CXI2:R_ALINE:R_CXFOIL);
+  }
+  cl(cg(r),R_ALINE);
+  return r;
+}
+static NOINL void cfl(const gen & g,vecteur & v){ // the factors of a product (3*i stays one)
+  cz t;
+  if (is(g,at_prod) && arg(g).type==_VECT && !cterm(g,t)){ EACH(it,*arg(g)._VECTptr) cfl(*it,v); }
+  else v.push_back(g);
+}
+static NOINL bool cprod(const gen & g,cz & z){
+  vecteur e,vr,vm;
+  cfl(g,e);
+  for (unsigned k=0;k<e.size();++k){ if (!cpart(e[k],z)) return false; vr.push_back(z.r); vm.push_back(z.m); }
+  const size_t m=out_->size();
+  z.r=vr[0]; z.m=vm[0];
+  for (unsigned k=1;k<e.size();++k){ cz t; t.r=vr[k]; t.m=vm[k]; z=cmul(z,t); }
+  if (out_->size()==m) CP(R_CXFOIL,"%0=%1",cc(g),cg(z)); // (a part's value only: 3*i^5)
+  return true;
+}
+// multiply top and bottom by the conjugate of the bottom (a real bottom: each part divided)
+static NOINL bool cdiv(const gen & a,const gen & b,cz & z){
+  cz n,d;
+  if (!cpart(a,n) || !cpart(b,d) || (is_zero(d.r) && is_zero(d.m))) return false;
+  const gen L=SYM2(at_division,cg(n),cg(d));
+  if (is_zero(d.m)){
+    z.r=nrm(n.r/d.r); z.m=nrm(n.m/d.r);
+    CP(R_CXDIV,"%0=%1",L,cg(z));
+    return true;
+  }
+  cz c;
+  c.r=d.r; c.m=evn(d.m);
+  const gen NC=SYM2(at_prod,cg(n),cw(cg(c))),DC=SYM2(at_prod,cg(d),cw(cg(c)));
+  CP(R_CXRAT,"%0=%1/(%2)",L,NC,DC);
+  CP(R_PART,"%0",NC); ++depth_; const cz P=cmul(n,c); --depth_;
+  CP(R_PART,"%0",DC); ++depth_; const cz Q=cmul(d,c); --depth_;
+  if (!is_zero(Q.m) || is_zero(Q.r)) return false;
+  z.r=nrm(P.r/Q.r); z.m=nrm(P.m/Q.r);
+  CP(R_CXDIV,is_one(Q.r)?"%0=%2":"%0=(%1)/#3=%2",L,cg(P),cg(z),Q.r);
+  return true;
+}
+static NOINL bool csq(const gen & g,cz & z){ // sqrt of a negative whole number: sqrt(-1)*sqrt(n), the square taken out
+  const gen a=arg(g);
+  if (a.type!=_INT_ || a.val>=0) return false;
+  const long n=-(long)a.val;
+  long c=1;
+  for (long m=2;m*m<=n;++m) if (n%(m*m)==0) c=m;
+  const gen N((int)n),r((int)(n/(c*c))),C((int)(c*c));
+  z.r=zero; z.m=ev(SYM(at_sqrt,N));
+  if (n==1){ CP(R_CXSQ,"sqrt(-1)=i",zero); return true; }
+  const gen Z=cg(z);
+  CP(R_CXSQ,is_one(r)?"sqrt(%0)=sqrt(-1)*sqrt(%1)=i*%2=%3":"sqrt(%0)=sqrt(-1)*sqrt(%1)=i*sqrt(%1)",a,N,z.m,Z);
+  if (c>1 && !is_one(r)) CP(R_QSIMP,"i*sqrt(%0)=i*sqrt(%1*%2)=%3",N,C,r,Z);
+  return true;
+}
+static NOINL bool cpw(const gen & g,cz & z){
+  const gen b=arg(g,0),e=arg(g,1);
+  if (e.type!=_INT_) return false;
+  const int n=e.val;
+  if (b==cst_i){ // i^n: n = 4q+r
+    const int q=n>=0?n/4:-((3-n)/4),r=n-4*q;
+    z.r=r==0?1:r==2?-1:0; z.m=r==1?1:r==3?-1:0;
+    if (n>=0 && n<4) CP(R_CXPOWI,r==3?"i^%0=i^2*i=%1":"i^%0=%1",e,cg(z));
+    else CP(R_CXPOWI,"i^#0=i^(4*#1+%2)=(i^4)^#1*i^%2=1*i^%2=%3",e,q,r,cg(z));
+    return true;
+  }
+  if (n<2 || n>4) return false;
+  vecteur v(n,b); // (a product of n equal factors)
+  return cprod(SYMV(at_prod,v),z);
+}
+static NOINL bool cca(const gen & g,cz & z){ // conj(a+bi), abs(a+bi)
+  cz a;
+  if (!cpart(arg(g),a)) return false;
+  const gen A=cg(a);
+  z.m=zero;
+  if (is(g,at_conj)){ z.r=a.r; z.m=evn(a.m); CP(R_CXCONJ,"conj(%0)=%1",A,cg(z)); return true; }
+  const gen s=cdt(a.r,a.r,a.m,a.m,false),w=SYM(at_sqrt,s);
+  z.r=ev(w);
+  CP(R_CXABS,pr(z.r)==pr(w)?"abs(%0)=sqrt($1^2+$2^2)=sqrt(%3)":"abs(%0)=sqrt($1^2+$2^2)=sqrt(%3)=%4",A,a.r,a.m,s,z.r);
+  return true;
+}
+static NOINL void cfs(const gen & g,vecteur & e,std::string & sg){ // the terms of a sum; sg: which are subtracted
+  if (is(g,at_plus) && arg(g).type==_VECT){ EACH(it,*arg(g)._VECTptr) cfs(*it,e,sg); return; }
+  gen x=g;
+  bool n=false;
+  if (is(g,at_binary_minus) && arg(g).type==_VECT && arg(g)._VECTptr->size()==2){ cfs(arg(g,0),e,sg); x=arg(g,1); n=true; }
+  else if (is(g,at_neg)){ x=arg(g); n=true; }
+  e.push_back(x); sg+=n?'-':'+';
+}
+static NOINL bool csum(const gen & g,cz & z){
+  vecteur e,re,im,fl;
+  std::string sg;
+  cfs(g,e,sg);
+  const size_t m=out_->size();
+  bool dist=false;
+  for (unsigned k=0;k<e.size();++k){
+    if (!cpart(e[k],z)) return false;
+    const bool n=sg[k]=='-';
+    const gen rr=n?evn(z.r):z.r,mm=n?evn(z.m):z.m;
+    dist=dist || (n && !is_zero(rr) && !is_zero(mm));
+    if (!is_zero(rr)){ re.push_back(rr); fl.push_back(rr); } // (the minus signs distributed)
+    if (!is_zero(mm)){ im.push_back(mm); fl.push_back(cm(mm,1)); }
+  }
+  z.r=nrm(symb_plus(re)); z.m=nrm(symb_plus(im));
+  cset(cc(g),R_CXGRP);
+  if (dist) cl(cpl(fl),R_CXSUB);
+  if (!re.empty() && !im.empty()){
+    vecteur t;
+    t.push_back(re.size()>1?cpa(cpl(re),""):re[0]);
+    t.push_back(im.size()>1?cpa(cpl(im),"*i"):cm(im[0],1));
+    cl(cpl(t),R_ALINE);
+  }
+  cl(cg(z),R_ALINE);
+  return true;
+}
+static NOINL bool cx(const gen & g,cz & z){
+  if (csimple(g,z)) return true;
+  if (is(g,at_plus) || is(g,at_binary_minus)) return csum(g,z);
+  if (is(g,at_neg)){
+    cz a;
+    if (!cpart(arg(g),a)) return false;
+    z.r=evn(a.r); z.m=evn(a.m);
+    CP(R_CXSUB,"-(%0)=%1",cg(a),cg(z));
+    return true;
+  }
+  if (is(g,at_prod)) return cprod(g,z);
+  if (is(g,at_division)) return cdiv(arg(g,0),arg(g,1),z);
+  if (is(g,at_inv)) return cdiv(plus_one,arg(g),z);
+  if (is(g,at_pow)) return cpw(g,z);
+  if (is(g,at_sqrt)) return csq(g,z);
+  if (is(g,at_conj) || is(g,at_abs)) return cca(g,z);
+  return false;
+}
+static NOINL bool chas(const gen & g){ // i, or a square root, in it
+  if (g==cst_i || is(g,at_sqrt)) return true;
+  if (g.type!=_SYMB) return false;
+  if (arg(g).type!=_VECT) return chas(arg(g));
+  EACH(it,*arg(g)._VECTptr) if (chas(*it)) return true;
+  return false;
+}
+// numbers only with i or a root: the steps, ending where giac's value does
+static NOINL bool cx_steps(const gen & g){
+  if (!chas(g)) return false;
+  const size_t m=mark();
+  gen l,q;
+  cL_=&l; cP_=&q; cT_=0;
+  cz z;
+  const bool ok=cx(g,z) && out_->size()>m && zn(evs(ev(g),eva(z.r,evm(z.m,cst_i))));
+  if (!ok) cut(m);
+  return ok;
+}
+
 // answer.cc: a power series giac has no value for (undef, or the sum left as is): what the steps
 // end with, its interval of convergence ((x>-2) and (x<4)); 0 if none
 gen steps_series_value(const gen & s,GIAC_CONTEXT){
@@ -7349,6 +7645,7 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
       return true;
     }
   }
+  if (cx_steps(input)) return true; // numbers with i (complex-arith)
   if ((input.is_symb_of_sommet(at_equal) || rel_of(input)) && one_var(input)) // (DeltaCE) typed alone: solved, as the console does
     return eq_steps(SYM2(at_solve,input,X)) && !out.empty();
   if (input.is_symb_of_sommet(at_solve) && lop(input,at_derive).empty() && lop(input,at_integrate).empty() && lop(input,at_limit).empty() && lop(input,at_sum).empty())
