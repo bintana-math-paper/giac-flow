@@ -109,6 +109,9 @@ int main()
           "steps: integration by parts", r);
     r = call(s, {{"op", "steps"}, {"expr", "factor(x^10-1)"}});
     check(r["ok"] == true, "steps: x^10-1 factored over the rationals", r);
+    r = call(s, {{"op", "steps"}, {"expr", "factor(25*x^4-49)"}});
+    check(r["ok"] == true && has(r, "answer", "(5*x^2-7)") && !has(r, "answer", "sqrt"),
+          "steps: factor's answer is over the integers, as its chain", r);
     r = call(s, {{"op", "eval"}, {"expr", "factor(x^10-1)"}});
     check(has(r, "answer", "sqrt(5)"), "steps: withsqrt is back after a factor", r);
     r = call(s, {{"op", "steps"}, {"expr", "limit((1+1/x)^x,x,+infinity)"}});

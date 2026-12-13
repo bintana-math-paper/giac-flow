@@ -581,16 +581,19 @@ json steps_request(const json &req, gf_session *s)
         return out;
     }
     // a textbook factorization is over the rationals: x^10-1 into (x-1),
-    // (x+1) and two quartics, not quadratics over Q(sqrt(5)); integrals and
-    // equations keep the roots
+    // (x+1) and two quartics, not quadratics over Q(sqrt(5)), and so is the
+    // answer its chain ends at (25x^4-49 is (5x^2-7)(5x^2+7)); eval keeps
+    // the roots, and so do integrals and equations
     const bool roots = giac::withsqrt(s->ctx);
     if (g.is_symb_of_sommet(giac::at_factor))
         giac::withsqrt(false, s->ctx);
     steps_method = req.value("method", 0);
     std::vector<step_t> steps;
     bool ok = false;
+    giac::gen answer;
     try {
         ok = steps_of(g, steps, s->ctx);
+        answer = answer_of(g, s->ctx);
     } catch (...) {
         giac::withsqrt(roots, s->ctx);
         throw;
@@ -609,7 +612,7 @@ json steps_request(const json &req, gf_session *s)
     out["steps"] = ok ? list : json::array();
     out["methods"] = steps_methods;
     out["method"] = steps_method_name ? steps_method_name : "";
-    out["answer"] = printed(answer_of(g, s->ctx), s->ctx);
+    out["answer"] = printed(answer, s->ctx);
     return out;
 }
 

@@ -43,6 +43,11 @@ giac::gen steps_series_value(const giac::gen & s, const giac::context * contextp
 // answer.cc: series(f,x,a,inf) as f's Taylor series in summation notation (by the known series),
 // subst(diff(f,x,n),x=a) (f^(n)(a) typed, n >= 3) from the series' coefficient; undef if none
 giac::gen steps_series_answer(const giac::gen & g, const giac::context * contextptr);
+// (fast-steps) FlowCE's console answer to the input as it shows it, 0 when there is none or the
+// history shows another form of it (F4): csolve, cfactor and factor check their chains against
+// it instead of computing it again (FlowCE's focus.cc sets it).  giac-flow never sets it: it
+// stays 0, and those chains take giac's answer
+extern const char * steps_ans;
 // (DeltaCE) a step drawn as a table (synthetic division): its cells, a tab between cells, a newline
 // between rows, \1 before a cell new in this step; "" for a step drawn as math
 std::string steps_table(const step_t & s, const giac::context * contextptr);

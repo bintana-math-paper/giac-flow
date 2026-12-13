@@ -4749,6 +4749,7 @@ static NOINL bool eq_quadratic(const gen & L,const gen & R){
 static vecteur * F_;   // the factors so far, their product the polynomial
 static gen * P0_;      // the polynomial, as the lines show it
 static bool alg2_;     // factor(...) itself (not a part of other steps): the SOAP, quadratic form and check lines
+static unsigned char cplx_; // (complex-zeros) 1 csolve, 2 cfactor: the complex roots of a quadratic, later
 static vecteur * T0_;  // its terms as typed (monomials, several names), else none
 static NOINL gen prodq(const vecteur & v){ // the factors' product as written: x(x-3)^2, -(x-2)(x-3)
   vecteur w;
@@ -4779,6 +4780,7 @@ static NOINL bool others(const gen & g){
   return false;
 }
 static NOINL vecteur coeffs(const gen & q){ gen c=_coeff(makesequence(q,X),CTX); return c.type==_VECT?*c._VECTptr:vecteur(); }
+static NOINL bool nodisc(const vecteur & c){ return c.size()==3 && spos(ev(4*c[0]*c[2]-c[1]*c[1])); } // a quadratic (its coefficients) with no real zero
 static NOINL bool root_of(const gen & c,int k,gen & r){ // c = r^k: a whole number or fraction, or a monomial (4x^2y^2: 2xy) (k = 3: signed)
   if (c.type==_FRAC){
     gen a,b;
@@ -4919,6 +4921,7 @@ static NOINL bool trinomial(const gen & q,const vecteur & c,vecteur & rep){
   const gen d=ev(B*B-4*A*C); // no whole numbers: the roots, if real (x^2+9: prime)
   if (!spos(d)) return false;
   const gen r=ev(SYM(at_sqrt,d)),e=evm(2,A),n0=evn(B),P=ratq(n0,e),Q=nrm(ev(ab(r/e)));
+  if (!withsqrt(CTX) && r.type!=_INT_ && r.type!=_FRAC) return false; // (factor(p) over the integers, as in class: 2x^2-3 stays)
   PL(R_FQUAD,is_zero(n0)?"%0=(~sqrt(%2))/#3":"%0=(%1~sqrt(%2))/#3",X,n0,d,e);
   if (is_zero(P)){ // +- q: (x+q)(x-q)
     PL(R_ALINE,"%0=-%1,%0=%1",X,Q);
@@ -4980,6 +4983,20 @@ static NOINL bool rational_root(const gen & q,vecteur & rep){
 }
 // the factor at i in F_ factored further; returns how many factors it became
 static int ffac(unsigned i,int depth);
+// ---- method-choice: why the method that was just written is used (factor(...) itself only). The terms are
+// counted in the line, the title says what they are: the step goes before the method's first line.
+static NOINL void why(const vecteur & tm,size_t i){
+  while (i<out_->size() && (*out_)[i].rule==R_FQFORM) ++i; // (the substitution u first)
+  if (!alg2_ || i>=out_->size()) return;
+  step_t s=(*out_)[i];
+  int r=s.rule;
+  if (r==R_FREORD) r=R_FGROUP; // (the terms rearranged for grouping)
+  if (r<R_FDSQ || r>R_FGROUP || tm.size()!=(r<R_FPSQ?2u:r<R_FGROUP?3u:4u)) return; // (the formula, a rational root: their titles say why; -x^2+9 by the ac method: not 3 terms)
+  std::string t;
+  for (unsigned j=0;j<tm.size();++j){ if (j) t+=","; t+=pr(tm[j]); }
+  s.rule=R_WDSQ+r-R_FDSQ; s.a=txt(t); s.b=zero; s.c=zero;
+  out_->insert(out_->begin()+i,&s,&s+1);
+}
 static int ffac1(unsigned i,int depth){
   const gen q=(*F_)[i];
   if (depth>6 || ctrl_c || interrupted) return 1;
@@ -4988,10 +5005,14 @@ static int ffac1(unsigned i,int depth){
   const vecteur c=coeffs(q);
   const int n=c.size()-1,terms=tm.size();
   const bool multi=others(q); // (a name in the coefficients: no rational root; x only there, or in one term: grouping alone)
+  const size_t m0=out_->size();
   if (!((n>=2 && terms==2 && two_terms(q,c,rep))
       || (n>=2 && n%2==0 && !is_zero(c[n]) && ((terms==3 && !is_zero(c[n/2])) || (terms==2 && n==2 && !multi)) && trinomial(q,c,rep))
       || (terms==4 && grouping(q,tm,rep))
-      || (!multi && n>=2 && rational_root(q,rep)))) return 1;
+      || (!multi && n>=2 && !nodisc(c) && rational_root(q,rep)))) return 1;
+  if (terms==4 && T0_ && T0_->size()==4 && F_->size()==1 && q==*P0_) tm=*T0_; // (as the grouping lines show them)
+  if (multi && terms==3 && spos(degx(tm[2])-degx(tm[0]))){ const gen t=tm[0]; tm[0]=tm[2]; tm[2]=t; } // (descending powers of the main name, as the reason lists them)
+  why(tm,m0);
   const bool rest=F_->size()>1; // (the polynomial itself: its line was the whole)
   for (unsigned j=F_->size();j-->i+1;) // its copies ((x^2-1)^2) factored alike
     if ((*F_)[j]==q){ F_->erase(F_->begin()+j); flow_insert(*F_,F_->begin()+j,rep.begin(),rep.end()); }
@@ -5029,6 +5050,49 @@ static NOINL int nfactors(const gen & g){
   }
   return n;
 }
+// ---------------------------------------------------------------- fast-steps
+// The console worked out the answer before its steps were asked for (csolve(x^6-64=0): 23 s on the
+// calculator, and the steps did it again). csolve, cfactor and factor take it from the text the
+// console shows (steps_ans), parsed, and check their chain against it as they checked it against
+// giac's: csolve's zeros each equal to one of the steps' (exactly), as many as the degree; cfactor's
+// factors the steps' (each exactly); factor's answer equal to the polynomial, as many factors as the
+// steps'. A text that does not pass (none, a decimal, another form): giac's answer, as before.
+const char * steps_ans;
+static NOINL gen ans_of(){ // the console's answer; undef: none (a decimal one passes no exact check)
+  return steps_ans?ev(gen(steps_ans,CTX)):gen(undef);
+}
+// factor(p)'s answer, for the count of its factors: factor(...) itself, the console's when it is p with as many
+// factors as fs; an equation's (csolve(x^4-81=0): giac's factor took 10 s on the calculator), fs when each is
+// irreducible over the reals (a x + b, a quadratic with no real zero: giac's factor splits no more); else giac's
+static bool fga_; // (port30) fac_ref took the console's answer (steps_ans): the answer box's text is that answer
+// (port30) the console's text as the box shows it: -(7y-6x^3)(7y+6x^3) parsed, each factor worked out alone and a
+// minus sign in front of the product (its value would fold the sign into a factor: (6x^3-7y)(6x^3+7y))
+static NOINL gen shown_of(const gen & g){
+  if (is(g,at_neg)){ const gen u=shown_of(arg(g)); return is(u,at_neg)?arg(u):SYM(at_neg,u); }
+  if (g.is_symb_of_sommet(at_prod) && arg(g).type==_VECT){
+    vecteur v=*arg(g)._VECTptr;
+    bool n=false;
+    EACHW(it,v){ *it=shown_of(*it); if (is(*it,at_neg)){ n=!n; *it=arg(*it); } }
+    const gen r=symbolic(at_prod,gen(v,_SEQ__VECT));
+    return n?SYM(at_neg,r):r;
+  }
+  if (g.is_pow()) return symb_pow(shown_of(arg(g,0)),ev(arg(g,1)));
+  return ev(g);
+}
+static NOINL gen fac_ref(const gen & p,const vecteur & fs){
+  fga_=false;
+  if (alg2_){
+    const gen a=ans_of();
+    if (zr(a-p) && nfactors(a)==nfactors(prodof(fs))){ fga_=true; return a; } // (undef: not 0)
+  }
+  else {
+    bool irr=true;
+    EACH(it,fs){ const vecteur c=coeffs(*it); irr=irr && (c.size()<3 || nodisc(c)); }
+    if (irr) return prodof(fs);
+  }
+  return _factor(p,CTX);
+}
+static gen * fg_; // (answer-signs) giac's factor of the last polynomial fac_steps checked against: the answer's factors
 // p factored with steps (F_: its factors); false if they do not end where giac's factor does. The
 // greatest common factor: the number (the gcd of the numerators over the lcm of the denominators,
 // negative when the leading coefficient is: with several names that coefficient in X is a polynomial
@@ -5075,13 +5139,36 @@ static NOINL bool fac_steps(const gen & p,bool typed=false){
   const gen r=f->empty()?p:multi?ev(nrm(ratn(p/prodof(*f)))):evx(ratn(p/prodof(*f))); // (as the lines show it)
   if (multi && is_one(r)) return false; // (3xy: a monomial)
   f->push_back(r);
-  if (f->size()>1) S(R_FGCF,SYM2(at_equal,p,prodq(*f)));
+  if (f->size()>1){
+    if (alg2_) PL(R_WGCF,"%0",prodq(vecteur(f->begin(),f->end()-1))); // (method-choice: the common factor, named)
+    S(R_FGCF,SYM2(at_equal,p,prodq(*f)));
+  }
   const size_t m=out_->size();
   ffac(f->size()-1,0);
-  const gen gf=_factor(p,CTX);
+  const gen gf=fac_ref(p,*f);
+  if (!fg_) fg_=new gen;
+  *fg_=gf; // (answer-signs: kept, not computed again)
   if (out_->size()==m && f->size()==1) // prime: x^2+9 (no real roots), x^3+x+1 (the count below says if giac's factor is not p)
-    S(!multi && c.size()==3 && spos(ev(4*c[0]*c[2]-c[1]*c[1]))?R_FPRIME:R_FPRIME2,p);
+    S(!multi && nodisc(c)?R_FPRIME:R_FPRIME2,p);
   return !ctrl_c && !interrupted && nfactors(prodof(*f))==nfactors(gf) && zn(prodof(*f)-p); // (normal: sqrt(2)^2 is 2)
+}
+// ---------------------------------------------------------------- review-fixes
+// the steps' factors may be the answer's negated ((y-x)(y-2x), the answer (x-y)(2x-y); answer-signs: any
+// factor(p), G being giac's factor as giac-flow's answer prints it: -(xy-2)(xy+2), not FlowCE's answer box,
+// which puts a sum's positive term first, (2-xy)(xy+2)); then a last line writes them as the answer does,
+// and the check multiplies those. Each factor that is a sum must equal one of the answer's (or the base of
+// its power); the others follow, the products being equal
+static NOINL void fsign(const gen & G){
+  vecteur b;
+  gen h=is(G,at_neg)?arg(G):G;
+  if (is(h,at_division)) h=arg(h,0); // (answer-signs: (4x^2-4x-1)/4, its denominator a number)
+  flat(at_prod,is(h,at_neg)?arg(h):h,b);
+  EACH(it,*F_){
+    if (!is(*it,at_plus)) continue;
+    bool f=false;
+    EACH(j,b) f|=zn(*it-(j->is_pow()?arg(*j,0):*j));
+    if (!f){ PL(R_RFSIGN,"%0=%1",prodq(*F_),G); F_->clear(); F_->push_back(G); return; }
+  }
 }
 static NOINL bool factor_steps(const gen & input){
   gen e=ev(arg(input).type==_VECT?arg(input,0):arg(input));
@@ -5094,6 +5181,13 @@ static NOINL bool factor_steps(const gen & input){
   if (!fvars(dnm(d)).empty() || !polyf(nmr(d))) return false; // (x^2/2-2: a polynomial too)
   vecteur nt,tt,typed; // (the terms of the polynomial, of the problem, and the problem's when each is a monomial)
   flat(at_plus,ev(nrm(e)),nt);
+  if (ids.size()==2 && nt.size()==3){ // (a homogeneous trinomial in two names: the name with leading coefficient 1 is the main one, as the
+    X=ids[1]; // class takes it (12y^2+x^2+7xy: x, two numbers); else the first name as typed)
+    const vecteur c1=coeffs(e);
+    X=ids[0];
+    const vecteur c0=coeffs(e);
+    if (c0.size()==c1.size() && !is_one(c0[0]) && is_one(c1[0])) X=ids[1];
+  }
   if (nt.size()<2 && coeffs(e).size()>2) return false; // (6x^2: nothing to explain; 7x is "does not factor further")
   flat(at_plus,e0,tt);
   EACH(it,tt){
@@ -5107,10 +5201,14 @@ static NOINL bool factor_steps(const gen & input){
   if (multi) shown=typed.size()==nt.size()?SYMV(at_plus,typed):ev(nrm(e));
   T0_=typed.empty()?0:&typed;
   const size_t m=out_->size();
+  const bool ws=withsqrt(CTX),whole=arg(input).type!=_VECT; // (factor(p): over the integers, as the console answers it; factor(p,sqrt(2)): giac's)
+  if (whole) withsqrt(false,CTX);
   alg2_=true;
   bool ok=fac_steps(shown,multi);
   if (!ok && multi && T0_){ cut(m); ok=fac_steps(shown); } // (the typed first term's sign did not lead to giac's answer)
+  if (ok && !cplx_ && fg_) fsign(fga_?shown_of(gen(steps_ans,CTX)):*fg_); // (review-fixes; answer-signs: every factor(p), giac's factor that fac_steps checked, as giac-flow's answer prints it; port30: the console's text as shown when fast-steps took it, -(7y-6x^3)(7y+6x^3): its value would fold the sign in)
   alg2_=false;
+  withsqrt(ws,CTX);
   T0_=0;
   if (ok && out_->size()>m && (*out_)[m].rule!=R_FPRIME && (*out_)[m].rule!=R_FPRIME2) S(R_FCHECK,SYM2(at_equal,prodq(*F_),*P0_)); // (the factors multiplied back)
   return ok && !out_->empty();
