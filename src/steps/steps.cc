@@ -48,6 +48,22 @@ enum {
   R_GFORM, R_GAR, R_GSUM, R_GDIV,
   R_KREPL, R_KSIMP, R_KINT2, R_KWOUT, R_KWADD, R_KWP, R_KFOR, R_LRATU, R_SDIV2, R_SCTR, R_SCTR2,
   R_ABSU, R_ICON, R_IPOW, R_SUBV, R_KPMUL, R_LSER, R_LSERL, R_LPOWB, R_LLAWS, R_KWD1, R_KWD2, R_KWLN, R_KWAT, R_KDTERM, R_LGEOI, R_TLET, R_LCMP0, R_LCMPI, R_RDEF, R_QISO, R_QROOT, R_QSQN, R_PCOMB, R_LE1, R_RPAIR, R_TCOEF, R_TADD, R_SWX, R_KSHIFT, R_KCZERO, R_KVALX, R_KVALS, R_GSPLIT, R_GADD, R_SIMPT, R_LALT, R_LALT0, R_LALTN, R_PSUMF, R_ZETA, R_KVALD, R_KCZERO2, R_LNSPLIT, R_SEQT, R_SEQL, R_QCPX,
+  // complex zeros (complex-zeros): csolve, cfactor
+  R_CZNEG, R_CZSQ, R_CZEACH, R_CZ2, R_CZ3, R_CZK, R_CZCNT,
+  // poly-from-zeros
+  R_PZFAC, R_PZPAIR, R_PZMUL, R_PZSTR, R_PZLIST,
+  // synthetic-division
+  R_SYFAC,
+  // completing the square for a quadratic equation (complete-square)
+  R_CSROOT,
+  R_VTA, R_VTSTR, R_VTCMP, R_VTUP, R_VTREF, R_VTL, R_VTR, R_VTU, R_VTD, R_VTSTD, R_VTDEG, // vertex-transform: canonical_form's a and transformations, degree's two steps (VT_* order)
+  R_WDSQ, R_WSUMC, R_WDIFC, R_WPSQ, R_WTWO, R_WSPLIT, R_WGROUP, R_WGCF, // (method-choice: in the order of R_FDSQ..R_FGROUP)
+  // arithmetic with i (complex-arith)
+  R_CXSUB, R_CXGRP, R_CXFOIL, R_CXI2, R_CXCJP, R_CXRAT, R_CXDIV, R_CXPOWI, R_CXSQ, R_CXCONJ, R_CXABS,
+  // review-fixes
+  R_RFSQ, R_RFREF, R_RFSTR, R_RFSIGN,
+  // restore: pcoeff's conjugate theorems
+  R_PZCJ, R_PZIR, R_PZNOT,
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   R_VGIVEN, R_VL, R_VDOT, R_VCROSS, R_VMAG, R_VTRIG, R_VADD, R_VSMUL, R_VPROJ, R_VSCAL, R_VANG, R_VORTH, R_VPAR, R_VALL, R_VPN, R_VCHK,
   R_VANGD, R_VUNDEF, R_VANS,
@@ -473,6 +489,67 @@ static const rule_t RULES[]={
   {ST("Each term from the one before"),0,T_A},
   {ST("The terms approach L: L = the recurrence at L"),0,T_A},
   {ST("Complex solutions"),ST("sqrt(-1)=i"),T_A},
+  // complex zeros (complex-zeros): csolve, cfactor; A a line written as text
+  {ST("Square root of a negative: sqrt(-1) = i"),ST("sqrt(-k)=i*sqrt(k)"),T_A},
+  {ST("Isolate the square, take square roots"),ST("sqrt(-k)=i*sqrt(k)"),T_A},
+  {ST("Solve the quadratic factor"),0,T_A_is_0},
+  {ST("A double root: it counts twice"),0,T_A},
+  {ST("A triple root: it counts three times"),0,T_A},
+  {ST("A repeated root: once for each factor"),0,T_A},
+  {ST("Fundamental Theorem: degree n, n zeros"),0,T_A}, // (the title shows the degree: steps_title)
+  // poly-from-zeros
+  {ST("Write a factor for each zero"),0,T_A},
+  {ST("Conjugates come in pairs: multiply first"),0,T_A},
+  {ST("Multiply two factors"),0,T_A},
+  {ST("Stretch factor"),0,T_A},
+  {ST("Coefficients, highest power first"),0,T_A},
+  // synthetic-division
+  {ST("The remainder is 0: the divisor is a factor"),0,T_A},
+  // completing the square for a quadratic equation (complete-square)
+  {ST("Take the square root of both sides"),0,T_A},
+  // vertex-transform: canonical_form's a and transformations, degree's two steps (VT_* order)
+  {ST("The value of a"),0,T_A},
+  {ST("Vertical stretch"),0,T_A},
+  {ST("Vertical compression"),0,T_A},
+  {ST("Opens up"),0,T_A},
+  {ST("Reflect over the x-axis: opens down"),0,T_A},
+  {ST("Shift left"),0,T_A},
+  {ST("Shift right"),0,T_A},
+  {ST("Shift up"),0,T_A},
+  {ST("Shift down"),0,T_A},
+  {ST("Standard form"),0,T_A},
+  {ST("Highest power: the degree"),0,T_A},
+  // method-choice: why a factoring method is used (factor(...) only); A the terms (or the common factor)
+  {ST("2 terms: squares, subtracted"),0,T_A},
+  {ST("2 terms: cubes, added"),0,T_A},
+  {ST("2 terms: cubes, subtracted"),0,T_A},
+  {ST("3 terms: ends squares, middle 2ab"),0,T_A},
+  {ST("3 terms, a = 1: two numbers"),0,T_A},
+  {ST("3 terms, a not 1: ac method"),0,T_A},
+  {ST("4 terms: grouping"),0,T_A},
+  {ST("Common factor in every term"),0,T_A},
+  // arithmetic with i (complex-arith)
+  {ST("Distribute the minus sign"),0,T_A},
+  {ST("Add real parts and imaginary parts"),0,T_A},
+  {ST("Multiply term by term (FOIL)"),0,T_A},
+  {ST("Replace i^2 by -1"),ST("i^2=-1"),T_A},
+  {ST("Product of conjugates"),ST("(a+bi)(a-bi)=a^2+b^2"),T_A},
+  {ST("Top and bottom times the conjugate"),0,T_A},
+  {ST("Write as a+bi"),0,T_A},
+  {ST("Powers of i repeat every 4"),ST("i^4=1"),T_A},
+  {ST("Root of a negative number"),ST("sqrt(-a)=i*sqrt(a)"),T_A},
+  {ST("Conjugate: change the sign of bi"),ST("conj(a+bi)=a-bi"),T_A},
+  {ST("Absolute value"),ST("abs(a+bi)=sqrt(a^2+b^2)"),T_A},
+  // review-fixes: completing the square, (x+h)^2 = R < 0; poly-from-zeros' negative number in front; the factors
+  // written as the answer's (two names: the steps' main name is not giac's)
+  {ST("A square is never negative: no real solution"),0,T_A_0},
+  {ST("Reflection"),0,T_A},
+  {ST("Stretch factor and reflection"),0,T_A},
+  {ST("Write it with the answer's signs"),ST("a-b=-(b-a)"),T_A},
+  // restore: pcoeff's conjugate theorems
+  {ST("Complex Conjugate Root Theorem"),ST("a+b*i,a-b*i"),T_A},
+  {ST("Irrational Conjugate Theorem"),ST("a+sqrt(b),a-sqrt(b)"),T_A},
+  {ST("Not listed: only the given zeros are used"),0,T_A},
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   {SP("The vectors"),0,T_A},
   {SP(""),0,T_A},
