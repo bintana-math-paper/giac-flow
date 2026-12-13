@@ -4692,10 +4692,13 @@ static NOINL void q_complex(const gen & n,const gen & e,const gen & d){
   PL(R_ALINE,is_zero(P)?"%0=~%2":"%0=%1~%2",X,P,Q);
   S(R_QTWO,eva(P,Q),evs(P,Q)); // (as the console lists them: + first)
 }
+static unsigned char cplx_; // (complex-zeros) 1 csolve, 2 cfactor: the complex roots of a quadratic, later
+static bool cs_top_; // the equation is typed alone (not a step of another): eq_quadratic offers completing the square
+static NOINL bool cs_solve(const gen & p);
 static NOINL bool eq_quadratic(const gen & L,const gen & R){
   gen p=ev(expand(ev(L-R),CTX));
   if (is_strictly_positive(-co(p,2),CTX)) p=ev(expand(ev(R-L),CTX)); // (to the side where x^2 is positive: x^2-3x-2 = 0)
-  if (is_zero(co(p,1))){ // x^2 = q: the square root of both sides (1+x^2 = 1.25: x^2 = 0.25, x = +-0.5), not the formula
+  if (is_zero(co(p,1)) && !cplx_){ // x^2 = q: the square root of both sides (1+x^2 = 1.25: x^2 = 0.25, x = +-0.5), not the formula (port30: csolve, cfactor keep our chain, cz_form)
     const gen q=ev(-co(p,0)/co(p,2));
     if (!(R==q && L==SYM2(at_pow,X,2))) PL(R_QISO,"%0^2=%1",X,q); // (not as typed: sin(x)^2 = 1/4)
     if (is_strictly_positive(-q,CTX)){ PL(R_QSQN,"%0^2=%1<0",X,q); q_complex(0,1,q); return true; }
@@ -4712,6 +4715,14 @@ static NOINL bool eq_quadratic(const gen & L,const gen & R){
     S(R_ALCD,p,zero,k);
     p=evxm(k,p);
     S(R_ACONT,p);
+  }
+  if (cs_top_){ // (typed alone, with an x term: F4's other method)
+    cs_top_=false;
+    if (!is_zero(co(p,1))){
+      steps_methods=2;
+      steps_method_name=steps_method%2?"completing the square":"quadratic formula";
+      if (steps_method%2) return cs_solve(p);
+    }
   }
   const gen a=co(p,2),b=co(p,1),c=co(p,0),d=ev(b*b-4*a*c);
   S(R_QABC,a,b,c);
@@ -4749,7 +4760,6 @@ static NOINL bool eq_quadratic(const gen & L,const gen & R){
 static vecteur * F_;   // the factors so far, their product the polynomial
 static gen * P0_;      // the polynomial, as the lines show it
 static bool alg2_;     // factor(...) itself (not a part of other steps): the SOAP, quadratic form and check lines
-static unsigned char cplx_; // (complex-zeros) 1 csolve, 2 cfactor: the complex roots of a quadratic, later
 static vecteur * T0_;  // its terms as typed (monomials, several names), else none
 static NOINL gen prodq(const vecteur & v){ // the factors' product as written: x(x-3)^2, -(x-2)(x-3)
   vecteur w;
@@ -6240,7 +6250,10 @@ static NOINL bool eq_steps(const gen & input){
   if (!dep(L) && !dep(R)) return false;
   if (nroots(L)+nroots(R)) return eq_radical(L,R,L,R,0); // (sqrt(x+3) = x-3)
   if (dep(dnm(ratn(L))) || dep(dnm(ratn(R)))) return eq_rational(L,R); // (x/(x-2) = 3)
-  return eq_poly(L,R);
+  cs_top_=true;
+  const bool ok=eq_poly(L,R);
+  cs_top_=false;
+  return ok;
 }
 
 // ---------------------------------------------------------------- F4's forms (DeltaCE)
@@ -6302,6 +6315,71 @@ static NOINL gen cs_in(const gen & g,bool top){
   EACHW(it,v) *it=cs_in(*it,false);
   return symbolic(g._SYMBptr->sommet,gen(v,arg(g).subtype));
 }
+// ---------------------------------------------------------------- vertex-transform
+// canonical_form(a x^2+b x+c) itself: the value of a, then what turns y=x^2 into a(x-h)^2+k, each
+// only when it applies: stretch or compression by |a|, a<0 reflects (opens down), a>0 opens up, left
+// or right by |h|, up or down by |k|. The words are the rule titles, the amounts the lines.
+enum { VT_A, VT_STR, VT_CMP, VT_UP, VT_REF, VT_L, VT_R, VT_U, VT_D, VT_STD, VT_DEG }; // (R_VTA + these)
+static NOINL void VT(int k,const gen & line){ S(R_VTA+k,line); }
+static NOINL void cs_xform(const gen & e){
+  gen a,b,c;
+  if (!quad(e,a,b,c)) return;
+  const gen h=ratn(-b/(a*plus_two)),k=ratn(c-a*h*h),m=ab(a);
+  VT(VT_A,SYM2(at_equal,txt("a"),a));
+  if (!is_one(m)) VT(spos(m-plus_one)?VT_STR:VT_CMP,m);
+  const bool n=spos(-a);
+  VT(n?VT_REF:VT_UP,txt(n?"a<0":"a>0"));
+  if (!is_zero(h)) VT(spos(h)?VT_R:VT_L,ab(h));
+  if (!is_zero(k)) VT(spos(k)?VT_U:VT_D,ab(k));
+}
+// degree(p), p a polynomial in one variable: p in standard form, then its highest power
+static NOINL bool deg_steps(const gen & input){
+  const gen e=ev(arg(input)); // (degree(p,x): a list, not a polynomial: no steps)
+  if (!one_var(e) || !polyf(e) || is_zero(ev(input))) return false; // (device-qa: giac's degree is in x, degree(3y^4-y+2) is 0: the steps said 4)
+  VT(VT_STD,evx(e));
+  VT(VT_DEG,SYM2(at_equal,txt("n"),degx(e))); // (restore: n=5, not 5: the page drops a last line equal to the answer, and the step had none)
+  return true;
+}
+// ---------------------------------------------------------------- completing the square: a quadratic equation (complete-square)
+// p = a x^2 + b x + c with integer coefficients, b != 0: the constant to the right, both sides divided
+// by a, half the x coefficient squared added to both, the perfect square, the square root of both
+// sides (+-), x alone; a negative right side is no real solution, where giac's solve ends (csolve: the complex ones)
+static NOINL bool cs_solve(const gen & p){
+  const gen a=co(p,2),b=co(p,1),c=co(p,0),B=ratq(b,a),h=ratq(B,plus_two),q=ratn(h*h);
+  gen L=p,R=zero;
+  if (!is_zero(c)){
+    if (npos(c)) both(R_ASUB,L,R,c,-1); else both(R_AADD,L,R,evn(c),1);
+    L=evs(L,c); R=evn(c);
+    S(R_ACONT,L,R);
+  }
+  if (!is_one(a)){
+    S(R_ADIV,L,R,a);
+    L=ev(symb_pow(X,plus_two)+evm(B,X)); R=ratq(R,a);
+    S(R_ACONT,L,R);
+  }
+  PL(R_CSHALF,B.type==_FRAC?"(#0/2)^2=%1":"(%0/2)^2=%1",B,q);
+  both(R_AADD,L,R,q,1);
+  R=ratn(R+q);
+  const gen s=X+h;
+  PL(R_CSSQ,"(%0)^2=%1",s,R);
+  if (spos(-R)){ S(R_RFSQ,R); return true; } // ((x+h)^2 = R < 0: no real solution, the answer of giac's solve, [])
+  const bool z=is_zero(R);
+  const gen r=nrm(ev(SYM(at_sqrt,R)));
+  PL(R_CSROOT,z?"%0=0":"%0=~sqrt(%1)",s,R);
+  const bool same=(r.is_symb_of_sommet(at_pow) && arg(r,0)==R && arg(r,1)==plus_one_half) || (r.is_symb_of_sommet(at_sqrt) && arg(r)==R);
+  if (!z && !same) PL(R_ALINE,"%0=~%1",s,r); // (the root simplified, sqrt(8) = 2 sqrt(2); sqrt(7) is still R^(1/2), the line above again: written() compared print's sqrt(7) with the unevaluated form's)
+  const gen P=ratn(-h);
+  if (!is_zero(h)){
+    const gen t=line(z?"0":"~%0",r,zero,zero,zero,zero,zero);
+    if (spos(h)) both(R_ASUB,s,t,h,-1); else both(R_AADD,s,t,P,1);
+  }
+  if (z) PL(R_ALINE,"%0=%1",X,P);
+  else {
+    PL(R_ALINE,is_zero(P)?"%0=~%2":"%0=%1~%2",X,P,r);
+    S(R_QTWO,evs(P,r),eva(P,r));
+  }
+  return true;
+}
 static NOINL bool cs_steps(const gen & input){
   const gen e=ev(arg(input).type==_VECT?arg(input,0):arg(input));
   if (!one_var(e)) return false;
@@ -6309,6 +6387,7 @@ static NOINL bool cs_steps(const gen & input){
   const gen r=cs_in(e,true);
   if (mark()==m) return false;
   if (out_->front().rule==R_CSIN) S(R_CSBACK,r); // (inside: the whole again)
+  else cs_xform(e);
   return true;
 }
 // long division of a polynomial by one of lower or equal degree: the leading terms divided, the
@@ -7257,6 +7336,7 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
   if (input.is_symb_of_sommet(at_factor)) return factor_steps(input);
   if (input.is_symb_of_sommet(at_implicitdiff)) return impl_steps(input) && !out.empty();
   if (input.is_symb_of_sommet(at_canonical_form)) return cs_steps(input) && !out.empty();
+  if (input.is_symb_of_sommet(at_degree)) return deg_steps(input) && !out.empty();
   if (input.is_symb_of_sommet(at_propfrac)) return div_steps(input) && !out.empty();
   if (input.is_symb_of_sommet(at_partfrac)) return pf_steps(input) && !out.empty();
   if (div_of(input,true)) return !out.empty(); // (DeltaCE) a division of polynomials typed: its long division
