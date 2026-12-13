@@ -6462,7 +6462,7 @@ static NOINL bool div_of(const gen & e0,bool plain){
   unsigned char m[3];
   int k=0;
   if (dd==1){
-    if (dn>=1){ m[k++]=0; m[k++]=1; }
+    if (dn>=1){ m[k++]=0; if (dn<12) m[k++]=1; } // (synthetic-division: synth_steps' limit, 12 coefficients)
     if (common) m[k++]=2;
   }
   else {
@@ -6538,9 +6538,29 @@ static NOINL bool synth_steps(const gen & n,const gen & d,bool plain){
     PL(R_SYDIVA,"(%0)/#1=%2",Q,a,Q2);
     Q=Q2;
   }
-  PL(R_DCHECK,"%0=(%1)*(%2)%3",n,d,Q,txt(sg(R)));
+  PL(is_zero(R)?R_SYFAC:R_DCHECK,"%0=(%1)*(%2)%3",n,d,Q,txt(sg(R))); // (synthetic-division: remainder 0, the factors)
   if (plain && !is_zero(R)) div_answer(Q,R,d);
   return true;
+}
+// (trinomial-audit) quo(p,d), rem(p,d), quorem(p,d[,x]) for polynomials in one variable (x, or the name given): the
+// division's steps, long division only (synthetic division is another task's); the console's answer is the box
+static NOINL bool qr_steps(const gen & input){
+  const gen & a=arg(input);
+  if (a.type!=_VECT || a._VECTptr->size()<2 || a._VECTptr->size()>3) return false;
+  const gen n0=ev(a[0]),d0=ev(a[1]);
+  if (!one_var(SYM2(at_plus,n0,d0)) || X!=(a._VECTptr->size()==3?a[2]:gen(identificateur("x")))) return false; // (quo(t^2,t-1): giac divides by x)
+  const gen n=evx(n0),d=evx(d0);
+  int dn,dd;
+  lead(n,dn); lead(d,dd);
+  if (!polyf(n,true) || !polyf(d,true) || dd<1 || dn<dd) return false;
+  vecteur cf=coeffs(n);
+  const vecteur cd=coeffs(d);
+  flow_insert(cf,cf.end(),cd.begin(),cd.end());
+  EACH(it,cf) if (it->type!=_INT_) return false; // (whole numbers: what the gate reads; 0.5x and x/2 are not offered)
+  const bool sy=dd==1 && dn<12,s2=sy && steps_method%2; // (synthetic-division: by x - c, the second method)
+  steps_methods=sy?2:1;
+  steps_method_name=s2?"synthetic division":"long division";
+  return s2?synth_steps(n,d,false):long_steps(n,d,false);
 }
 // p factored, its factoring steps a part below (none when it does not factor: x-3)
 static NOINL gen fac_part(const gen & p){
@@ -7337,6 +7357,7 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
   if (input.is_symb_of_sommet(at_implicitdiff)) return impl_steps(input) && !out.empty();
   if (input.is_symb_of_sommet(at_canonical_form)) return cs_steps(input) && !out.empty();
   if (input.is_symb_of_sommet(at_degree)) return deg_steps(input) && !out.empty();
+  if (input.is_symb_of_sommet(at_quo) || input.is_symb_of_sommet(at_rem) || input.is_symb_of_sommet(at_quorem)) return qr_steps(input) && !out.empty(); // (trinomial-audit)
   if (input.is_symb_of_sommet(at_propfrac)) return div_steps(input) && !out.empty();
   if (input.is_symb_of_sommet(at_partfrac)) return pf_steps(input) && !out.empty();
   if (div_of(input,true)) return !out.empty(); // (DeltaCE) a division of polynomials typed: its long division
