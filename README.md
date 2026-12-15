@@ -104,11 +104,12 @@ branch `giac-flow`.
 computation: an algebraic extension with parameters picks its root at random
 parameter values, and the pick can flip a term's sign
 (`integrate(ln(x+sqrt(x^2+1))/(1-x^2)^(3/2),x)` is right or wrong by it).
-The generator lives in the session's context, so a long-lived session would
-answer a question by what it was asked before.  A call is repeatable by
-default: it starts the generator from the state of the process's first
-context, the same in every session and every process.  `"repeatable": false`,
-for a session or a request, lets it go on from call to call.
+The generator lives in the session's context, and a few paths draw from a
+global fallback beside it, so a long-lived session would answer a question by
+what it was asked before.  A call is repeatable by default: it starts both
+generators from the state of the process's first context, the same in every
+session and every process.  `"repeatable": false`, for a session or a request,
+lets them go on from call to call.
 
 **Warnings.**  What Giac's log says an answer rests on comes back in
 `warnings`, as `{"code": "root-choice", "text": "Warning, choosing root of

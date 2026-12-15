@@ -192,11 +192,17 @@ int main()
     check(listed, "every warning has a code from the list, and its text", r);
     r = call(s, {{"op", "eval"}, {"expr", "2+2"}});
     check(r["warnings"].is_array() && r["warnings"].empty(), "no warning, an empty list", r);
+    const json sampled{{"op", "eval"},
+                       {"expr", "integrate(ln(x+sqrt(a*x^2+1)),x)"}};
+    const json sampled_once = call(s, sampled);
+    r = call(s, sampled);
+    check(sampled_once["ok"] == true && r["warnings"] == sampled_once["warnings"],
+          "a repeatable call samples the same parameters again", r);
     t = gf_open("{\"repeatable\":false}");
-    r = call(t, charlwood);
-    const json again = call(t, charlwood);
+    r = call(t, sampled);
+    const json again = call(t, sampled);
     gf_close(t);
-    check(r["answer"] != again["answer"],
+    check(r["warnings"] != again["warnings"],
           "a session that is not repeatable goes on drawing from call to call", again);
     r = call(s, {{"op", "version"}});
     check(r["warnings"].is_array(), "version answers the common fields", r);

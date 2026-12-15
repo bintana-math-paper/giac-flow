@@ -465,6 +465,15 @@ const tinymt32_t &first_random_state(giac::context *ctx)
     return state;
 }
 
+// A few Giac paths still draw from context0 (null), which uses a global
+// fallback generator apart from the session's context.
+const tinymt32_t &first_global_random_state()
+{
+    static const tinymt32_t state =
+        *giac::rand_seed((const giac::context *)nullptr);
+    return state;
+}
+
 } // namespace
 
 struct gf_session {
@@ -482,6 +491,7 @@ struct gf_session {
         delete ctx;
         ctx = new giac::context;
         first_random_state(ctx);
+        first_global_random_state();
         giac::decimal_digits(digits, ctx);
         giac::logptr(&log, ctx);
     }
@@ -710,8 +720,11 @@ char *gf_call(gf_session *s, const char *request_json)
     giac::ctrl_c = giac::interrupted = giac::kbd_interrupted = false;
     s->stopped = false;
     s->running = true;
-    if (req.value("repeatable", s->repeatable))
+    if (req.value("repeatable", s->repeatable)) {
         *giac::rand_seed(s->ctx) = first_random_state(s->ctx);
+        *giac::rand_seed((const giac::context *)nullptr) =
+            first_global_random_state();
+    }
     s->warnings.clear();
     const long budget = req.value("timeout_ms", s->timeout_ms);
     const auto start = std::chrono::steady_clock::now();
