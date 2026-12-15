@@ -17,7 +17,12 @@ jobs:
         with:
           submodules: true
       - name: Prerequisites
-        run: sudo apt-get update -q && sudo apt-get install -y -q libgmp-dev libmpfr-dev ninja-build
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libgmp-dev libmpfr-dev ninja-build locales
+          sudo locale-gen de_DE.UTF-8
+      - name: Upstream divergence
+        run: tests/upstream.sh | tee upstream.log; tests/ci-annotate.sh linux upstream.log
       - name: Build
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo
@@ -28,6 +33,8 @@ jobs:
         run: tests/smoke.sh build | tee smoke.log; tests/ci-annotate.sh linux smoke.log
       - name: API
         run: tests/api.sh build | tee api.log; tests/ci-annotate.sh linux api.log
+      - name: Locale check ran
+        run: grep -q 'a decimal point under' api.log || { echo "::error title=linux locale::the decimal-comma test did not run"; exit 1; }
       - name: Corpus
         run: tests/corpus.sh build | tee corpus.log; tests/ci-annotate.sh linux corpus.log
 

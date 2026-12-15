@@ -1,0 +1,4 @@
+# Files of vendor/giac (GeoGebra's mirror of Giac) allowed to differ from
+# upstream master.  Keep this list as short as possible: each entry is a
+# patch we carry, with a test and a plan to retire it upstream.
+src/giac/cpp/gen.cc
