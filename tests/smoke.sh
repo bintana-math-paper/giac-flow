@@ -51,6 +51,9 @@ expect "steps: over Q"         "[ok,"                       "$STEPS" -S -e "fact
 expect "steps: a Taylor limit" "Use the Taylor series"      "$STEPS" -S -e "limit(sin(x)/x,x,0)"
 expect "steps: an overflow is undef" "[ok,"                 "$STEPS" -S -e "limit((1+1/x)^x,x,+infinity)"
 expect "steps: implicitdiff"   "[ok,"                       "$STEPS" -S -e "implicitdiff(x^2+y^2=1,x,y)"
+expect "steps: dirderiv"       "Directional derivative:"   "$STEPS" -S -e "dirderiv(x^2+y^2,[x,y],[1,2],[3,4])"
+expect "steps: tangentplane"   "Tangent plane:"            "$STEPS" -S -e "tangentplane(x^2+y^2,[x,y],[1,2])"
+expect "steps: implicit plane" "Tangent plane:"            "$STEPS" -S -e "tangentplane(x^2+y^2+z^2=14,[x,y,z],[1,2,3])"
 
 echo "smoke: $passed passed, $failed failed"
 exit "$failed"
