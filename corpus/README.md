@@ -63,7 +63,8 @@ make them comparable.
 
 One problem per line: `tag<TAB>expression`. `#` starts a comment. The tags
 group the report: `derivative`, `integral`, `limit`, `series`, `sum`, `solve`,
-`factor`, `ode`, `units`.
+`factor`, `implicit`, `implicitdiff`, `gradient`, `decimal`, `ode`, `units`,
+and the algebra 2 tags (`complex-zeros`, `division`, `vertex`, …).
 
 ## Run
 
@@ -84,19 +85,26 @@ with no steps.  `results/` is ignored by git; a measured report is
 
 ## Status
 
-On giac-flow (`RESULTS.md`, plus `corpus/algebra2.txt`): 211 of 228 problems
-get steps; the line checker proves 926 identity clauses and leaves 101
-unproved, with none wrong; the chain checker finds no problem.  The refusals
-are honest (non-elementary integrals, `e^x=x`, a three-variable
-factorisation, units), except three:
-the two `grad` exercises, which the calculator read as `diff(f,[x,y])`, and
-one limit of a power whose exponent and base both depend on `x`.  The
-**former wrong chains** (`corpus/known.txt`) are refused: `dsolve` gets no
-steps, and so do `x^5-x+1=0`, `x^3-2=0` and `x^3-3x+1=0`, of which FlowCE's
-engine said "no real solution from this factor" though each has a real root;
-giac-flow says it only of a factor `realroot` finds no real root of.
-`tests/corpus.sh` requires the three refused.  The chain checker alone would
-miss `x^3-2`: it reads a real root only when the answer writes it as a plain
-number, and `2^(1/3)` is not one.
+On giac-flow (`RESULTS.md`, plus `corpus/algebra2.txt`): 267 of 289 problems
+get steps; the line checker proves 1 285 identity clauses, leaves 155
+unproved and finds none wrong; the chain checker finds no problem.  The
+refusals are honest (non-elementary integrals, `e^x=x`, a three-variable
+factorisation, units, the six ODE `dsolve` exercises the paper solves in
+`OdeSolve`), except two: the two `grad` exercises have an answer but no step
+chain, and one limit of a power whose exponent and base both depend on `x`.
+The **former wrong chains** (`corpus/known.txt`) are refused: `dsolve` gets
+no steps, and so do `x^5-x+1=0`, `x^3-2=0` and `x^3-3x+1=0`, of which
+FlowCE's engine said "no real solution from this factor" though each has a
+real root; giac-flow says it only of a factor `realroot` finds no real root
+of.  `tests/corpus.sh` requires those three and the six ODE items refused.
+The chain checker alone would miss `x^3-2`: it reads a real root only when
+the answer writes it as a plain number, and `2^(1/3)` is not one.
+
+`check.py` also probes each unproved identity-shaped clause at a few
+deterministic rational points: a top-level indefinite integral is compared
+through its derivative (an antiderivative may differ by a constant), a sample
+where either side is undefined, non-real or near a pole is skipped, and a
+real mismatch is reported as **failed** (the check exits nonzero).  The
+corpus keeps no failed line.
 
 `DELTACE.md` is a read of DeltaCE, FlowCE's fork, for rules worth borrowing.

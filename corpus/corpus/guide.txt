@@ -1,7 +1,7 @@
 # Análisis Matemático I, UTN-FRBA — the guide's exercises that the step engine
 # can explain.  Hand-transcribed from the two PDFs (Práctica 2: limits;
-# Práctica 4: derivatives; Práctica 5: antiderivatives; Práctica 8: sequences
-# and series), in GiAC syntax.  The fraction layout of the PDF is not copied:
+# Práctica 4: derivatives; Práctica 5: antiderivatives; Práctica 8: sequences,
+# numeric series, Mac Laurin series and limits by series), in GiAC syntax.  The fraction layout of the PDF is not copied:
 # each line is the expression as the paper would type it.
 derivative	diff(2/x^3,x)
 derivative	diff(5/x+2*sqrt(x),x)
@@ -116,3 +116,18 @@ solve	solve(x^3-1=3*x+1,x)
 solve	solve(x^3+x^2+x=0,x)
 factor	factor(x^3+x^2+x)
 factor	factor(x^10-1)
+# Práctica 8: Mac Laurin series and limits with series
+series	series(1/(1-x^2),x,0,4)
+series	series(1/(2-3*x),x,0,4)
+series	series(exp(-3*x),x,0,4)
+series	series(sin(pi*x),x,0,6)
+series	series(ln(1+4*x),x,0,4)
+series	series(x*exp(-2*x),x,0,5)
+series	series(cosh(x),x,0,6)
+series	series(cos(x)^2,x,0,6)
+series	series(x/(x^2+4),x,0,6)
+series	series(1/(x+1)^2,x,0,5)
+series	series(sin(x)/x,x,0,6)
+series	series((3*x-1)/(x^2-1),x,0,4)
+limit	limit((1-cos(x))/x^2,x,0)
+limit	limit((exp(x)-exp(-x))/sin(x),x,0)

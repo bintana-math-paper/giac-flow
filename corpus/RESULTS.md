@@ -2,61 +2,76 @@
 
 ## giac-flow
 
-Engine: giac-flow, FlowCE's step engine ported to GeoGebra's desktop Giac
-(`1176b28`), through the C API (`build/giac-flow-steps`); the checkers'
-evaluations through the same library.  2026-12-11.  All five corpora, 197
-problems; `tests/corpus.sh` keeps these counts as floors.  The table is the
-run before `eq_factor` was fixed (195 problems); the fix is below it.
+Engine: giac-flow, FlowCE's step engine ported to GeoGebra's desktop Giac,
+through the C API (`build/giac-flow-steps`); the checkers' evaluations
+through the same library.  2026-12-15.  All six corpora, 289 problems;
+`tests/corpus.sh` keeps these counts as floors: 267 with steps, 1 285 proved
+identity clauses, 155 unproved and none wrong (failed), no chain problem.
 
-`corpus/algebra2.txt` (2026-12-12, the chains of FlowCE PR #7) adds 31
-exercises: csolve/cfactor, a polynomial from its zeros, quotient and
-remainder, degree, vertex form, completing the square and arithmetic with i.
-With it the corpus is 228 problems, 211 with steps, 926 lines proved, 101
-unproved and none wrong; `tests/corpus.sh` keeps those floors.
+The expansion since 2026-12-11 adds the guide-examples definitions and the
+rest of the selected AM II topics (composite and implicit functions, curves
+and line integrals, multiple integrals and a surface area), the AM I
+Mac Laurin series and limits by series, eight decimal-literal cases, the
+algebra 2 chains and six refused ODE exercises.
 
 | tag | problems | with steps | no steps | median steps | median ms |
 |---|---|---|---|---|---|
-| derivative | 45 | 45 | 0 | 5 | 1 |
-| integral | 79 | 75 | 4 | 5 | 2 |
-| limit | 24 | 23 | 1 | 2 | 1 |
-| series | 7 | 7 | 0 | 2 | 1 |
-| sum | 12 | 12 | 0 | 4.5 | 2.5 |
-| solve | 10 | 9 | 1 | 4 | 1 |
-| factor | 9 | 8 | 1 | 2.5 | 1 |
-| implicit, implicitdiff | 2 | 2 | 0 | 5 | 1 |
+| complete-square | 2 | 2 | 0 | 5.5 | 1 |
+| complex-arith | 6 | 6 | 0 | 1.5 | 1 |
+| complex-zeros | 6 | 6 | 0 | 10 | 2 |
+| decimal | 8 | 8 | 0 | 3.5 | 1.5 |
+| degree | 2 | 2 | 0 | 2 | 1 |
+| derivative | 53 | 53 | 0 | 5 | 1 |
+| division | 4 | 4 | 0 | 8 | 1 |
+| factor | 14 | 13 | 1 | 4 | 1 |
 | gradient | 2 | 0 | 2 | — | — |
-| ode | 1 | 0 | 1 | — | — |
+| implicit | 6 | 6 | 0 | 6 | 1 |
+| implicitdiff | 1 | 1 | 0 | 5 | 1 |
+| integral | 100 | 96 | 4 | 6 | 3 |
+| limit | 26 | 25 | 1 | 2 | 1 |
+| ode | 6 | 0 | 6 | — | — |
+| poly-from-zeros | 4 | 4 | 0 | 5.5 | 2 |
+| series | 19 | 19 | 0 | 5 | 2 |
+| solve | 12 | 8 | 4 | 4 | 1 |
+| sum | 12 | 12 | 0 | 4.5 | 2.5 |
 | units | 4 | 0 | 4 | — | — |
-| **all** | **195** | **181** | **14** | | |
+| vertex | 2 | 2 | 0 | 11 | 1 |
+| **all** | **289** | **267** | **22** | | |
 
-By corpus: core 48 of 54, guide 112 of 113, guide2 18 of 20, known 3 of 4,
-units 0 of 4.
+By corpus: core 56 of 62, guide 126 of 127, guide2 52 of 54, known 2 of 11,
+units 0 of 4, algebra2 31 of 31.
 
-- **Lines** (`check.py`): 785 proved, 89 unproved, 250 skipped (definitions,
-  conditions, `±`, series).  The unproved are substitutions (`integrate(f,x)=
-  integrate(g,u)`, true only with `u` and `du`), a formula with `abs(a)` and a
-  trigonometric substitution's triangle; none is wrong.
-- **Chains** (`chains.py`): no problem.
-- **Against the calculator build** (the sections below): the same chains in 71
-  problems, the same up to spacing, `√` and parentheses in 99, small textual
-  differences in 12; three lost (the two `grad` exercises, an input
-  convention of the calculator, and the limit
-  `limit((((x-1)*sqrt(2-x))/(x^2-1))^(-(x^2+1)/(x-1)),x,1)`), one gained.
-  Of the calculator's two known wrong chains, `dsolve(diff(y,x)=y,y,x)` now
-  gets no steps.
-- **`eq_factor` fixed**: the engine said "No real solution from this factor"
-  of every factor of degree 2 or more left after factoring over Q, which is
-  true of a quadratic and not beyond: `solve(x^5-x+1=0,x)` (root -1.1673),
-  `solve(x^3-2=0,x)` (2^(1/3)) and `solve(x^3-3*x+1=0,x)` (three roots) all
-  claimed it.  It now says it only of a factor `realroot` finds no real root
-  of, and refuses the chain otherwise.  The two cubics are in `known.txt`;
-  with them the corpus is 197 problems, 180 with steps (the quintic is
-  refused now), 785 lines proved and 87 unproved.
-- **Two blind spots found on the way**: the desktop Giac writes a solution
-  list as `list[-1.16730397826]`, not `x=-1.1673`, and the library reads a
-  decimal as an exact fraction, so `chains.py` saw no real root and could not
-  evaluate the claim.  It reads both forms now and asks for `evalf`;
-  `test_chains.py` pins the list form.
+- **Lines** (`check.py`): 1 285 proved, 155 unproved, 0 failed, 495 skipped
+  (definitions, conditions, substitutions, equations, `±`, series).  The
+  unproved are substitutions (`integrate(f,x)=integrate(g,u)`, true only
+  with `u` and `du`), equation steps (`2*x=8`), a formula with `abs(a)`, a
+  trigonometric substitution's triangle and antiderivatives differing by a
+  constant; none is wrong.  A deterministic rational probe compares an
+  unproved identity with the same free names on both sides at a few points,
+  differentiating a top-level indefinite integral, and skips samples that
+  are undefined, non-real or near a pole; a real difference is `failed` and
+  makes `check.py` exit nonzero.
+- **Chains** (`chains.py`): no problem.  Decimal literals in series inputs
+  normalize to their exact fractions so the chain's first line is found.
+- **Decimals** (`core.txt`, tag `decimal`): `diff`, indefinite and definite
+  `integrate`, `limit`, `series`, `solve` and a real `0.5` denominator all
+  get steps, with every decimal read as its exact fraction.
+- **Known refusals** (`known.txt`): the three cubics and the quintic get no
+  steps; the six ODE `dsolve` exercises (AM II guide Práctica 12 and
+  `guide-examples.mpaper`) are refused because the step engine has no
+  `dsolve` rules, with the paper's `OdeSolve` doing them; `implicitdiff` and
+  `diff(atan(y/x),x)` now get their chains under the corpus' argument order
+  and `atan` spelling.
+- **Against the calculator build** (the sections below, measured on the
+  earlier 195-problem corpus): the same chains in 71 problems, the same up to
+  spacing, `√` and parentheses in 99, small textual differences in 12; three
+  lost (the two `grad` exercises, an input convention of the calculator, and
+  the limit `limit((((x-1)*sqrt(2-x))/(x^2-1))^(-(x^2+1)/(x-1)),x,1)`), one
+  gained.  Of the calculator's two known wrong chains, `dsolve(diff(y,x)=y,y,x)`
+  now gets no steps.
+- **Earlier fixes kept below**: `eq_factor` says "no real solution" only when
+  `realroot` finds none; `chains.py` reads both `list[...]` and `x=...`
+  solution lists and asks `evalf` for the claim probe.
 
 # FlowCE's host build (the first oracle)
 

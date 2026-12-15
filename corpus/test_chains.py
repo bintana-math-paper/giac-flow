@@ -25,6 +25,8 @@ class Chain(unittest.TestCase):
     def test_normalized(self):
         self.assertEqual(normalized("x^2-5*x+6"), "x^2-5x+6")
         self.assertEqual(normalized(" 6*x^2 + 9*x "), "6x^2+9x")
+        self.assertEqual(normalized("1/(1-0.5*x)"), normalized("1/(1-1/2*x)"))
+        self.assertEqual(normalized("0.25*x+1.5"), "1/4x+3/2")
 
     def test_real_answer(self):
         self.assertTrue(real_answer("x=-1.1673"))

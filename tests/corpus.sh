@@ -22,9 +22,9 @@ trap 'rm -rf "$OUT"' EXIT
 
 # the floors (2026-12-12, giac-flow over GeoGebra's Giac 1176b28, and
 # the algebra 2 chains of FlowCE PR #7)
-PROBLEMS=228
-WITH_STEPS=211
-LINES_PROVED=926
+PROBLEMS=289
+WITH_STEPS=267
+LINES_PROVED=1285
 
 passed=0
 failed=0
@@ -63,13 +63,16 @@ else
     fail "$with_steps problems with steps, below the floor $WITH_STEPS"
 fi
 
-python3 "$CORPUS/check.py" "$OUT"/*/steps.jsonl > "$OUT/check.log" 2>&1
+if ! python3 "$CORPUS/check.py" "$OUT"/*/steps.jsonl > "$OUT/check.log" 2>&1; then
+    fail "lines: check.py found a wrong line: $(grep -E '^pass [0-9]+|^  failed' "$OUT/check.log" | tr '\n' ' ' | cut -c1-400)"
+fi
 summary=$(grep -E '^pass [0-9]+' "$OUT/check.log" | tail -n 1)
 proved=$(printf '%s' "$summary" | sed -E 's/^pass ([0-9]+).*/\1/')
-if [ -n "$proved" ] && [ "$proved" -ge "$LINES_PROVED" ]; then
-    ok "lines: $summary (floor $LINES_PROVED proved)"
+failed=$(printf '%s' "$summary" | sed -nE 's/.*failed ([0-9]+).*/\1/p')
+if [ -n "$proved" ] && [ "$proved" -ge "$LINES_PROVED" ] && [ "$failed" = 0 ]; then
+    ok "lines: $summary (floor $LINES_PROVED proved, 0 failed)"
 else
-    fail "lines: ${summary:-no summary} (floor $LINES_PROVED proved)"
+    fail "lines: ${summary:-no summary} (floor $LINES_PROVED proved, 0 failed)"
 fi
 
 if python3 "$CORPUS/chains.py" "$OUT"/*/steps.jsonl > "$OUT/chains.log" 2>&1; then
@@ -91,6 +94,28 @@ if [ "$refused" = 3 ]; then
     ok "no \"no real solution\" for x^5-x+1, x^3-2, x^3-3x+1: refused"
 else
     fail "only $refused of x^5-x+1, x^3-2, x^3-3x+1 refused"
+fi
+
+# the ODE exercises in known.txt: the step engine has no dsolve rules and
+# refuses them instead of showing a wrong chain
+ode_refused=$(python3 -I - "$OUT/known/steps.jsonl" <<'PY'
+import json, sys
+want = {
+    "dsolve(diff(y,x)=y,y,x)",
+    "dsolve(x*diff(y,x)-y=2*x^2*y,y,x)",
+    "dsolve(diff(y,x)=y/x+y^2/x^2,y,x)",
+    "dsolve(y^2*cos(x)+(4+5*y*sin(x))*diff(y,x)=0,y,x)",
+    "dsolve(diff(y,x,2)-diff(y,x)-2*y=4*x^2,y,x)",
+    "dsolve(diff(y,x,2)+2*diff(y,x)+2*y=sin(2*x)+cos(2*x),y,x)",
+}
+rs = [json.loads(l) for l in open(sys.argv[1], encoding="utf-8") if l.strip()]
+print(sum(1 for r in rs if r["expr"] in want and not (r["ok"] and r["steps"])))
+PY
+)
+if [ "$ode_refused" = 6 ]; then
+    ok "no ODE chain: six dsolve items refused"
+else
+    fail "only $ode_refused of six dsolve ODE items refused"
 fi
 
 echo "corpus: $passed passed, $failed failed"

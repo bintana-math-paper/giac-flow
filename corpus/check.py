@@ -15,10 +15,14 @@ The engine is `build/giac-flow-steps` beside this directory, or $STEPS_BIN.
 
 import argparse
 import json
+import math
 import os
+import random
 import re
 import subprocess
 import sys
+import zlib
+from fractions import Fraction
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -38,6 +42,15 @@ def default_engine():
 BARE = re.compile(r"^[A-Za-z_][A-Za-z_0-9]*$")
 SKIP = ("±", "...", "<", ">", "≤", "≥", "≠", "_", "order_size", "%", '"')
 NUMBER = re.compile(r"^[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$")
+NAME = re.compile(r"(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*)")
+TOP_CALL = re.compile(r"^\s*([A-Za-z_]\w*)\s*\(")
+BINDER = re.compile(
+    r"\b(?:limit|sum|series|taylor|solve|dsolve|desolve|implicitdiff|grad|"
+    r"factor|expand|simplify|csolve|cfactor|pcoeff|quo|rem|quorem|degree|"
+    r"canonical_form)\s*\(")
+CONSTANTS = {"pi", "e", "i", "infinity", "oo", "inf", "true", "false"}
+PROBE_SAMPLES = 3
+PROBE_LIMIT = 1e7
 
 
 def top_level(text, chars):
@@ -110,6 +123,122 @@ def zero(value):
     return False
 
 
+def free_names(text):
+    """the bare names in a clause: calls and constants left out"""
+    names = []
+    for m in NAME.finditer(text or ""):
+        if re.match(r"\s*\(", text[m.end():]):
+            continue
+        name = m.group(1)
+        if name in CONSTANTS or name in names:
+            continue
+        names.append(name)
+    return names
+
+
+def top_call(text):
+    """(name, top-level comma-separated args) for a call that is the whole side"""
+    s = (text or "").strip()
+    m = TOP_CALL.match(s)
+    if not m:
+        return None, []
+    start = m.end() - 1
+    depth = 0
+    for i in range(start, len(s)):
+        if s[i] == "(":
+            depth += 1
+        elif s[i] == ")":
+            depth -= 1
+            if depth == 0:
+                if i != len(s) - 1:
+                    return None, []
+                return m.group(1), clauses(s[start + 1:i])
+    return None, []
+
+
+def indefinite_integral_var(side):
+    name, args = top_call(side)
+    if name != "integrate" or len(args) != 2:
+        return None
+    variable = args[1].strip()
+    return variable if BARE.match(variable) else None
+
+
+def sample_envs(names, seed):
+    """deterministic rational sample points, not the usual 0, 1 or -1"""
+    rng = random.Random(seed)
+    envs = []
+    for _ in range(PROBE_SAMPLES):
+        env = {}
+        for name in names:
+            numerator = rng.randint(100, 9999)
+            denominator = rng.randint(100, 9999)
+            if rng.random() < 0.5:
+                numerator = -numerator
+            value = Fraction(numerator, denominator)
+            if value != 0 and value != 1 and value != -1:
+                env[name] = value
+            else:
+                env[name] = Fraction(7, 11)
+        envs.append(env)
+    return envs
+
+
+def eval_probe(expr, env, binary):
+    subs = ",".join(
+        f"{name}=({value.numerator}/{value.denominator})"
+        for name, value in sorted(env.items()))
+    value = result_of(f"evalf(subst(({expr}),{subs}))", binary)
+    if not value or value in ("undef", "nan"):
+        return None
+    try:
+        number = float(value)
+    except ValueError:
+        return None
+    if not math.isfinite(number) or abs(number) > PROBE_LIMIT:
+        return None
+    return number
+
+
+def probe_false(lhs, rhs, evaluate, seed_text=""):
+    """whether two symbolic sides differ at a small deterministic sample
+
+    Only clauses that could be identities are probed: both sides have the same
+    non-empty free names, neither contains a binder the substitution would
+    capture, and a top-level indefinite integral is compared by differentiating
+    both sides (an antiderivative may differ by a constant).  A sample where
+    either side is undefined, non-real or huge (near a pole) is skipped, so a
+    valid identity is not refused at a singular point.
+    """
+    if not lhs or not rhs or BARE.match(lhs):
+        return False
+    if "..." in lhs or "..." in rhs or "±" in lhs or "±" in rhs:
+        return False
+    if BINDER.search(lhs) or BINDER.search(rhs):
+        return False
+    left_names = free_names(lhs)
+    right_names = free_names(rhs)
+    if not left_names or sorted(left_names) != sorted(right_names):
+        return False
+    variable = indefinite_integral_var(lhs) or indefinite_integral_var(rhs)
+    if variable is not None and variable not in left_names:
+        return False
+    seed = zlib.crc32(f"{lhs}={rhs}".encode("utf-8"))
+    for env in sample_envs(sorted(left_names), seed):
+        if variable is not None:
+            left = evaluate(f"diff(({lhs}),{variable})", env)
+            right = evaluate(f"diff(({rhs}),{variable})", env)
+        else:
+            left = evaluate(lhs, env)
+            right = evaluate(rhs, env)
+        if left is None or right is None:
+            continue
+        tolerance = 1e-6 * max(1.0, abs(left), abs(right))
+        if abs(left - right) > tolerance:
+            return True
+    return False
+
+
 def check_clause(lhs, rhs, binary, cache):
     expr = f"({lhs})-({rhs})"
     if expr in cache:
@@ -122,6 +251,10 @@ def check_clause(lhs, rhs, binary, cache):
             status, value = "pass", value2
         else:
             value = value or value2
+    if status != "pass" and probe_false(
+            lhs, rhs, lambda text, env: eval_probe(text, env, binary)):
+        status = "failed"
+        value = "differs at a random sample (" + str(value or "unproved") + ")"
     cache[expr] = (status, value)
     return status, value
 
@@ -184,6 +317,8 @@ def main():
             print(f"  {status:8s} {expr}\n           {title or '='}: {clause}")
             if args.verbose:
                 print(f"           normal -> {value[:120]}")
+    if total["failed"]:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

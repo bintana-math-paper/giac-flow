@@ -20,6 +20,7 @@ import json
 import os
 import re
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 from check import NUMBER, clauses, default_engine, equalities, zero
@@ -61,8 +62,17 @@ def first_piece(text):
     return parts[0] if parts else None
 
 
+DECIMAL = re.compile(r"(?<![A-Za-z0-9_.])(\d+\.\d+)(?![A-Za-z0-9_.])")
+
+
+def decimal_fraction(match):
+    value = Fraction(match.group(1))
+    return (f"{value.numerator}/{value.denominator}"
+            if value.denominator != 1 else str(value.numerator))
+
+
 def normalized(text):
-    return re.sub(r"[\s*]", "", text or "")
+    return re.sub(r"[\s*]", "", DECIMAL.sub(decimal_fraction, text or ""))
 
 
 def real_values(answer):
