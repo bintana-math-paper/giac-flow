@@ -38,6 +38,30 @@ jobs:
       - name: Corpus
         run: tests/corpus.sh build | tee corpus.log; tests/ci-annotate.sh linux corpus.log
 
+  sanitizers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ASAN_OPTIONS: detect_leaks=0
+      UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Prerequisites
+        run: sudo apt-get update -q && sudo apt-get install -y -q libgmp-dev libmpfr-dev ninja-build
+      - name: Build with sanitizers and hardened STL
+        run: |
+          cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+                -DGIAC_FLOW_HARDENED_STL=ON -DGIAC_FLOW_SANITIZERS=ON
+          start=$(date +%s)
+          cmake --build build-asan -- -k 0 > build.log 2>&1 || { tests/ci-build-errors.sh sanitizers build.log; exit 1; }
+          echo "::notice title=sanitizers build::$(( $(date +%s) - start )) s, $(c++ --version | head -1); giac-flow-steps $(du -h build-asan/giac-flow-steps | cut -f1)"
+      - name: Smoke test
+        run: tests/smoke.sh build-asan | tee smoke.log; tests/ci-annotate.sh sanitizers smoke.log
+      - name: API
+        run: tests/api.sh build-asan | tee api.log; tests/ci-annotate.sh sanitizers api.log
+
   macos:
     runs-on: macos-latest
     timeout-minutes: 60

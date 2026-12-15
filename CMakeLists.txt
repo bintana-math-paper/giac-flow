@@ -14,6 +14,23 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
+# The two checks GIAC's own CMake offers, for the hardened/sanitizer CI job.
+option(GIAC_FLOW_HARDENED_STL "Enable STL bounds checking (_GLIBCXX_ASSERTIONS / _LIBCPP_HARDENING_MODE_EXTENSIVE)" OFF)
+option(GIAC_FLOW_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+if(GIAC_FLOW_HARDENED_STL)
+    add_compile_definitions(
+        _GLIBCXX_ASSERTIONS
+        _LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE)
+endif()
+if(GIAC_FLOW_SANITIZERS)
+    # Giac's gen stores its tagged value in a deliberately misaligned 64-bit
+    # word (gen.h, gen.cc): alignment is not a bug there and UBSan would print
+    # it on every operation.
+    add_compile_options(-fsanitize=address,undefined -fno-sanitize=alignment
+                        -fno-omit-frame-pointer -g)
+    add_link_options(-fsanitize=address,undefined -fno-sanitize=alignment)
+endif()
+
 # GIAC_FLOW_STATIC_GMP and GIAC_FLOW_STATIC_MPFR link either statically, for
 # a plugin or a library shipped where it is missing: the Bintana runtime for
 # Windows carries GMP's DLL but not MPFR's, so its plugin links MPFR in and
