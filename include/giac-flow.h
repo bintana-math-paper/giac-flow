@@ -56,10 +56,11 @@
  *
  * Giac draws random numbers inside a computation (an algebraic extension
  * with parameters picks its root at random values, and the pick can change
- * the answer).  A repeatable call, the default, starts Giac's generator from
- * the same state every time, so one question has one answer whatever was
- * asked before and in any session or process; "repeatable":false lets the
- * generator go on from call to call.
+ * the answer).  A repeatable call, the default, starts from a fresh Giac
+ * context and its generator from the same state every time, so one question
+ * has one answer whatever was asked before and in any session or process;
+ * "repeatable":false keeps the context and lets the generator go on from call
+ * to call.
  */
 #ifndef GIAC_FLOW_H
 #define GIAC_FLOW_H

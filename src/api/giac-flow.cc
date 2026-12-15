@@ -716,11 +716,19 @@ char *gf_call(gf_session *s, const char *request_json)
 
     std::lock_guard<std::mutex> lock(engine);
     CNumbers c_numbers;
+    const bool repeatable = req.value("repeatable", s->repeatable);
+    // A repeatable call starts from a fresh context: Giac's integrator and
+    // algebraic-extension code leave state in the context that can change a
+    // later answer (the benchmark's KI-017: the same integral answers one way
+    // alone and another after an earlier integral).  A fresh context costs
+    // microseconds and guarantees one question, one answer.
+    if (repeatable)
+        s->fresh_context();
     contextptr = s->ctx;
     giac::ctrl_c = giac::interrupted = giac::kbd_interrupted = false;
     s->stopped = false;
     s->running = true;
-    if (req.value("repeatable", s->repeatable)) {
+    if (repeatable) {
         *giac::rand_seed(s->ctx) = first_random_state(s->ctx);
         *giac::rand_seed((const giac::context *)nullptr) =
             first_global_random_state();

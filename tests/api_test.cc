@@ -204,6 +204,27 @@ int main()
     gf_close(t);
     check(r["warnings"] != again["warnings"],
           "a session that is not repeatable goes on drawing from call to call", again);
+
+    // KI-017: Giac's integrator leaves state in the context, and this
+    // integral answered one way alone and another after the previous one.
+    // A repeatable call starts from a fresh context, so the history cannot
+    // reach it.
+    const json order_dependent{
+        {"op", "eval"},
+        {"expr", "integrate(x^6*(1-x^3)/(x^6-x^3+1),x)"},
+        {"timeout_ms", 30000}};
+    const json polluter{
+        {"op", "eval"},
+        {"expr", "integrate((-b*x+2)^(3/2)/sqrt(x),x)"},
+        {"timeout_ms", 30000}};
+    t = gf_open(nullptr);
+    const json alone = call(t, order_dependent);
+    gf_close(t);
+    r = call(s, polluter);
+    check(r["ok"] == true, "the integral that leaves state behind runs", r);
+    r = call(s, order_dependent);
+    check(alone["ok"] == true && r["answer"] == alone["answer"],
+          "a repeatable call does not depend on the previous call's context", r);
     r = call(s, {{"op", "version"}});
     check(r["warnings"].is_array(), "version answers the common fields", r);
 
