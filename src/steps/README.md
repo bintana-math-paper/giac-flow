@@ -40,11 +40,6 @@ copied files:
   engine's), and the declarations below;
 - `implicitdiff.cc` -- the `implicitdiff(F, x, [y])` command FlowCE adds to
   its Giac (`kmisc.cc`, under `FLOWCE`), registered with the parser at start;
-- `student.inc` -- the paper's two student operations, `dirderiv` and
-  `tangentplane`, registered as Giac functions and given their textbook
-  chains (the gradient at the point, the unit direction, the dot product;
-  the value and partial derivatives, the tangent plane and its simplified
-  equation), on top of the core operations;
 - `khicas_compat.cc` -- `gen::is_plus()` and its siblings and the
   one-argument `symb_neg`, `symb_plus`, `symb_prod`, which the desktop Giac
   declares "for showsteps" but builds only for its calculator port; the

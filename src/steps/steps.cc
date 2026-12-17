@@ -71,8 +71,6 @@ enum {
   R_CSAME, R_CPARD, R_CNEED, R_CDER, R_CEVAL, R_CLINE, R_CARC, R_CLIM, R_CSO, R_CAP1, R_CAP2, R_CAP3, R_CAPY, R_CAPN,
   R_CINTG, R_CIC, R_CSUBS, R_CPTS, R_CCOMP, R_CALL, R_CNONE, R_CRNG, R_CNOCUT, R_CPART, R_PLET, R_PPUT, R_PSOLV, R_PELL, R_PCS, R_PEVERY, R_PNOT, R_PSIGN, R_DCOND, R_DSOLV, R_DOUT, R_FEQ, R_FSOLV, R_FEX, R_VLN,
 #endif
-  // student-facing calculus operations (student.inc)
-  R_S3_GRAD2, R_S3_GRAD3, R_S3_LENGTH, R_S3_UNIT, R_S3_DOT, R_S3_VALUE, R_S3_F, R_S3_PLANE2, R_S3_PLANE3, R_S3_SIMPLIFY,
   R_NRULES
 };
 struct rule_t { const char * title; const char * formula; unsigned char tpl; }; // (a rule: its title, its formula or 0, its template)
@@ -626,17 +624,6 @@ static const rule_t RULES[]={
   {SP("Pick values: an example"),0,T_A},
   {SP(""),0,T_A},
 #endif
-  // student-facing calculus operations (student.inc)
-  {SP("Gradient at the point"),SP("grad(f)=[diff(f,x),diff(f,y)]"),T_A},
-  {SP("Gradient at the point"),SP("grad(F)=[diff(F,x),diff(F,y),diff(F,z)]"),T_A},
-  {SP("Length of the direction"),SP("abs(v)"),T_A},
-  {SP("Unit direction"),SP("u=v/abs(v)"),T_A},
-  {SP("Directional derivative"),SP("D=grad(f)*u"),T_A},
-  {SP("Value at the point"),0,T_A},
-  {SP("Move every term to one side"),SP("F=left-right"),T_A},
-  {SP("Tangent plane"),SP("z=f(a,b)+diff(f,x)*(x-a)+diff(f,y)*(y-b)"),T_A},
-  {SP("Tangent plane"),SP("diff(F,x)*(x-a)+diff(F,y)*(y-b)+diff(F,z)*(z-c)=0"),T_A},
-  {SP("Simplify"),0,T_A},
 };
 static_assert(sizeof(RULES)/sizeof(RULES[0])==R_NRULES,"RULES[] and the R_* enum must stay aligned");
 // (DeltaCE) an inequality's relation: 0 an equation, 1 <, 2 <=, 3 >, 4 >=
@@ -8019,7 +8006,6 @@ int steps_user_series(const char * s,GIAC_CONTEXT){
 #include "steps_m3.inc"
 #include "steps_m3c.inc"
 #endif
-#include "student.inc"
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
 const int steps_m3_rule0=R_VGIVEN,steps_m3_noalign=R_VLN;
 #endif
@@ -8030,7 +8016,6 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
   gen x(identificateur("x"));
   ctx_=contextptr; out_=&out; depth_=0; nsub_=0; var_=&x; in_=in0; gen la_home=plus_inf; la_=&la_home; ldir_=0; // (no limit point left from a call before: la_ pointed at a gone local)
   steps_methods=0; steps_method_name=""; rel_=0;
-  if (st_student_steps(input)){ *in0=input; return !out.empty(); } // (dirderiv, tangentplane: student.inc)
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   if (m3_steps(input)){ *in0=input; return !out.empty(); } // (vectors: u x v, proj_v u, |u|, u+3v)
 #endif

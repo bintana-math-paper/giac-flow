@@ -79,7 +79,7 @@ const std::unordered_set<std::string> &allowed()
         "diff", "derive", "deriver", "integrate", "int", "integrer", "risch",
         "limit", "limite", "sum", "product", "series", "taylor", "residue",
         "desolve", "dsolve", "deSolve", "laplace", "ilaplace", "invlaplace",
-        "implicitdiff", "dirderiv", "tangentplane", "grad", "curl", "divergence", "hessian", "jacobian",
+        "implicitdiff", "grad", "curl", "divergence", "hessian", "jacobian",
         "laplacian", "potential", "tangent", "area", "arcLen",
         // algebra
         "factor", "cfactor", "expand", "simplify", "normal", "ratnormal",
