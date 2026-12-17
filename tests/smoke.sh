@@ -51,6 +51,11 @@ expect "steps: over Q"         "[ok,"                       "$STEPS" -S -e "fact
 expect "steps: a Taylor limit" "Use the Taylor series"      "$STEPS" -S -e "limit(sin(x)/x,x,0)"
 expect "steps: an overflow is undef" "[ok,"                 "$STEPS" -S -e "limit((1+1/x)^x,x,+infinity)"
 expect "steps: implicitdiff"   "[ok,"                       "$STEPS" -S -e "implicitdiff(x^2+y^2=1,x,y)"
+expect "steps: gcd"            "Greatest common divisor"   "$STEPS" -S -e "gcd(12,18)"
+expect "steps: gcd polynomial" "Factor both"               "$STEPS" -S -e "gcd(x^2-1,x-1)"
+expect "steps: lcm"            "Least common multiple"     "$STEPS" -S -e "lcm(4,6)"
+expect "steps: integer division" "Integer division"        "$STEPS" -S -e "irem(7,3)"
+expect "steps: quotient"       "Quotient"                  "$STEPS" -S -e "iquo(7,3)"
 
 echo "smoke: $passed passed, $failed failed"
 exit "$failed"

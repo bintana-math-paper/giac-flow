@@ -64,6 +64,9 @@ enum {
   R_RFSQ, R_RFREF, R_RFSTR, R_RFSIGN,
   // restore: pcoeff's conjugate theorems
   R_PZCJ, R_PZIR, R_PZNOT,
+  // number theory: gcd, lcm, integer division
+  R_GCD_EUCLID, R_GCD_FACTOR, R_GCD_RESULT, R_LCM_GCD, R_LCM_RESULT,
+  R_INTDIV, R_QUO_RESULT, R_REM_RESULT,
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   R_VGIVEN, R_VL, R_VDOT, R_VCROSS, R_VMAG, R_VTRIG, R_VADD, R_VSMUL, R_VPROJ, R_VSCAL, R_VANG, R_VORTH, R_VPAR, R_VALL, R_VPN, R_VCHK,
   R_VANGD, R_VUNDEF, R_VANS,
@@ -550,6 +553,15 @@ static const rule_t RULES[]={
   {ST("Complex Conjugate Root Theorem"),ST("a+b*i,a-b*i"),T_A},
   {ST("Irrational Conjugate Theorem"),ST("a+sqrt(b),a-sqrt(b)"),T_A},
   {ST("Not listed: only the given zeros are used"),0,T_A},
+  // number theory: gcd, lcm, integer division
+  {ST("Euclidean algorithm"),ST("a=q*b+r, gcd(a,b)=gcd(b,r)"),T_A},
+  {ST("Factor both"),0,T_A},
+  {ST("Greatest common divisor"),0,T_A},
+  {ST("Use the greatest common divisor"),ST("lcm(a,b)=a*b/gcd(a,b)"),T_A},
+  {ST("Least common multiple"),0,T_A},
+  {ST("Integer division"),ST("a=q*b+r"),T_A},
+  {ST("Quotient"),0,T_A},
+  {ST("Remainder"),0,T_A},
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   {SP("The vectors"),0,T_A},
   {SP(""),0,T_A},
@@ -6568,6 +6580,67 @@ static NOINL bool synth_steps(const gen & n,const gen & d,bool plain){
   if (plain && !is_zero(R)) div_answer(Q,R,d);
   return true;
 }
+// gcd, lcm and integer division: Euclidean steps for integers, factor both for polynomials
+static NOINL bool is_int_like(const gen & g){ return g.type==_INT_ || g.type==_ZINT; }
+static NOINL gen facshow(const gen & p){
+  const gen f=flow_undef_on_error([&]{ return _factor(p,CTX); });
+  return is_undef(f) || f.type==_STRNG ? p : f;
+}
+static NOINL bool gcd_lcm_steps(const gen & input,bool lcm_mode){
+  const gen & a=arg(input);
+  if (a.type!=_VECT || a._VECTptr->size()!=2) return false;
+  const gen x=ev(a[0]),y=ev(a[1]);
+  if (is_undef(x) || is_undef(y)) return false;
+  if (is_int_like(x) && is_int_like(y)){
+    gen A=ab(x),B=ab(y);
+    if (is_zero(A) && is_zero(B)){
+      PL(lcm_mode?R_LCM_RESULT:R_GCD_RESULT,
+         lcm_mode?"lcm(%0,%1)=%2":"gcd(%0,%1)=%2",x,y,zero);
+      return true;
+    }
+    if (lcm_mode){
+      const gen g=flow_undef_on_error([&]{ return _gcd(makesequence(x,y),CTX); });
+      const gen l=flow_undef_on_error([&]{ return _lcm(makesequence(x,y),CTX); });
+      if (is_undef(g) || is_undef(l)) return false;
+      PL(R_LCM_GCD,"gcd(%0,%1)=%2",x,y,g);
+      PL(R_LCM_RESULT,"lcm(%0,%1)=%2",x,y,l);
+      return true;
+    }
+    gen U=A,V=B;
+    if (U.type==_INT_ && V.type==_INT_ && U.val<V.val){ gen t=U; U=V; V=t; }
+    while (!is_zero(V)){
+      const gen q=flow_undef_on_error([&]{ return _iquo(makesequence(U,V),CTX); });
+      const gen r=flow_undef_on_error([&]{ return _irem(makesequence(U,V),CTX); });
+      if (is_undef(q) || is_undef(r)) return false;
+      PL(R_GCD_EUCLID,"%0=%1*%2+%3",U,q,V,r);
+      U=V; V=r;
+    }
+    PL(R_GCD_RESULT,"gcd(%0,%1)=%2",x,y,U);
+    return true;
+  }
+  if (!one_var(SYM2(at_plus,x,y)) || !polyf(x) || !polyf(y)) return false;
+  const gen g=flow_undef_on_error([&]{ return lcm_mode?_lcm(makesequence(x,y),CTX):_gcd(makesequence(x,y),CTX); });
+  if (is_undef(g)) return false;
+  const gen fx=facshow(x),fy=facshow(y);
+  if (pr(fx)!=pr(x)) PL(R_GCD_FACTOR,"%0=%1",x,fx);
+  if (pr(fy)!=pr(y)) PL(R_GCD_FACTOR,"%0=%1",y,fy);
+  PL(lcm_mode?R_LCM_RESULT:R_GCD_RESULT,
+     lcm_mode?"lcm(%0,%1)=%2":"gcd(%0,%1)=%2",x,y,g);
+  return true;
+}
+static NOINL bool intdiv_steps(const gen & input,bool quotient){
+  const gen & a=arg(input);
+  if (a.type!=_VECT || a._VECTptr->size()!=2) return false;
+  const gen x=ev(a[0]),y=ev(a[1]);
+  if (!is_int_like(x) || !is_int_like(y) || is_zero(y)) return false;
+  const gen q=flow_undef_on_error([&]{ return _iquo(makesequence(x,y),CTX); });
+  const gen r=flow_undef_on_error([&]{ return _irem(makesequence(x,y),CTX); });
+  if (is_undef(q) || is_undef(r)) return false;
+  PL(R_INTDIV,"%0=%1*%2+%3",x,q,y,r);
+  PL(quotient?R_QUO_RESULT:R_REM_RESULT,
+     quotient?"iquo(%0,%1)=%2":"irem(%0,%1)=%2",x,y,quotient?q:r);
+  return true;
+}
 // (trinomial-audit) quo(p,d), rem(p,d), quorem(p,d[,x]) for polynomials in one variable (x, or the name given): the
 // division's steps, long division only (synthetic division is another task's); the console's answer is the box
 static NOINL bool qr_steps(const gen & input){
@@ -8088,6 +8161,10 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
   if (input.is_symb_of_sommet(at_quo) || input.is_symb_of_sommet(at_rem) || input.is_symb_of_sommet(at_quorem)) return qr_steps(input) && !out.empty(); // (trinomial-audit)
   if (input.is_symb_of_sommet(at_propfrac)) return div_steps(input) && !out.empty();
   if (input.is_symb_of_sommet(at_partfrac)) return pf_steps(input) && !out.empty();
+  if (input.is_symb_of_sommet(at_gcd)) return gcd_lcm_steps(input,false) && !out.empty();
+  if (input.is_symb_of_sommet(at_lcm)) return gcd_lcm_steps(input,true) && !out.empty();
+  if (input.is_symb_of_sommet(at_irem)) return intdiv_steps(input,false) && !out.empty();
+  if (input.is_symb_of_sommet(at_iquo)) return intdiv_steps(input,true) && !out.empty();
   if (div_of(input,true)) return !out.empty(); // (DeltaCE) a division of polynomials typed: its long division
   gen lhs=0,ap=app_(input,true,lhs); // an application: its setup, then its integral's steps
   var_=&x;

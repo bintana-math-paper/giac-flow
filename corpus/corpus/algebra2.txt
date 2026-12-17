@@ -33,3 +33,11 @@ complex-arith	1/i
 complex-arith	sqrt(-12)
 complex-arith	conj(3+2*i)
 complex-arith	abs(3+4*i)
+
+# number theory: gcd, lcm and integer division
+gcd	gcd(12,18)
+gcd	gcd(x^2-1,x-1)
+lcm	lcm(4,6)
+lcm	lcm(x^2-1,x-1)
+irem	irem(7,3)
+iquo	iquo(7,3)
