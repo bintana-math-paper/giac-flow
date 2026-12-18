@@ -83,6 +83,8 @@ tests/docs.sh                                # docs quote the floors
 `results/<name>/steps.jsonl`; `--rules` asks `giac-flow-steps` to print each
 step's stable rule id, which `rules.py` compares with the engine's `R_*` enum
 to report used and unused rules (`RULE_COVERAGE.md` is the current snapshot).
+`--method N` asks for a problem's alternate method, as `synthetic.txt` does
+with `--method 1` for synthetic division.
 `report` prints coverage by tag: how many
 problems have steps, the median number of steps and the median time, and the
 problems with no steps.  `results/` is ignored by git; a measured report is
@@ -90,9 +92,9 @@ problems with no steps.  `results/` is ignored by git; a measured report is
 
 ## Status
 
-On giac-flow (`RESULTS.md`, including `vectors.txt`, `algebra.txt` and
-`analysis.txt`): 450 of 472 problems get steps; the line checker proves 1611 identity clauses,
-leaves 442 unproved and finds none wrong; the chain checker
+On giac-flow (`RESULTS.md`, including `vectors.txt`, `algebra.txt`,
+`analysis.txt` and `synthetic.txt`): 464 of 486 problems get steps; the line checker proves 1655 identity clauses,
+leaves 467 unproved and finds none wrong; the chain checker
 finds no problem.  The refusals are honest (non-elementary integrals,
 `e^x=x`, a three-variable factorisation, units, the six ODE `dsolve`
 exercises the paper solves in `OdeSolve`), apart from the gaps: the two `grad`

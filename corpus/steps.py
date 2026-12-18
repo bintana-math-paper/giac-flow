@@ -86,11 +86,14 @@ def read_corpus(path):
         yield number, tag.strip(), expr.strip()
 
 
-def run_one(binary, expr, timeout, show_rules=False):
+def run_one(binary, expr, timeout, show_rules=False, method=None):
     env = None
-    if show_rules:
+    if show_rules or method is not None:
         env = os.environ.copy()
-        env["STEPS_RULES"] = "1"
+        if show_rules:
+            env["STEPS_RULES"] = "1"
+        if method is not None:
+            env["STEPS_METHOD"] = str(method)
     try:
         p = subprocess.run([binary, "-S", "-e", expr], capture_output=True,
                            text=True, timeout=timeout, start_new_session=True,
@@ -119,7 +122,8 @@ def command_run(args):
     raw.mkdir(parents=True, exist_ok=True)
     records = []
     for number, tag, expr in read_corpus(corpus):
-        status, text = run_one(binary, expr, args.timeout, args.rules)
+        status, text = run_one(binary, expr, args.timeout, args.rules,
+                               args.method)
         (raw / f"{number:03d}.txt").write_text(text, encoding="utf-8")
         record = {"tag": tag, "expr": expr, "status": status, **parse_output(text)}
         record["status"] = status
@@ -184,6 +188,8 @@ def main():
     run.add_argument("--timeout", type=int, default=60)
     run.add_argument("--rules", action="store_true",
                      help="ask giac-flow-steps to emit each step's rule id")
+    run.add_argument("--method", type=int, default=None,
+                     help="ask giac-flow-steps for a problem's alternate method")
     run.set_defaults(func=command_run)
     report = sub.add_parser("report", help="coverage table from one or more steps.jsonl")
     report.add_argument("jsonl", nargs="+")

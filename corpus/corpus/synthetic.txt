@@ -1,0 +1,4 @@
+# Synthetic division is the engine's method 1 for a division by x - c
+division	quo(x^2-1,x-1)
+division	quo(x^3-2*x^2+4,x-3)
+division	quo(6*x^3-x^2+4,3*x+1)

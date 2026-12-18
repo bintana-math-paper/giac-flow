@@ -4,9 +4,9 @@
 
 Engine: giac-flow, FlowCE's step engine ported to GeoGebra's desktop Giac,
 through the C API (`build/giac-flow-steps`); the checkers' evaluations
-through the same library.  2026-12-18.  All nine corpora, 472 problems;
-`tests/corpus.sh` keeps these counts as floors: 450 with steps, 1611 proved
-identity clauses, 442 unproved, 0 failed, 1141 skipped, no chain problem.
+through the same library.  2026-12-18.  All ten corpora, 486 problems;
+`tests/corpus.sh` keeps these counts as floors: 464 with steps, 1655 proved
+identity clauses, 467 unproved, 0 failed, 1189 skipped, no chain problem.
 
 The expansion since 2026-12-11 adds the guide-examples definitions and the
 rest of the selected AM II topics (composite and implicit functions, curves
@@ -14,57 +14,57 @@ and line integrals, multiple integrals and a surface area), the AM I
 Mac Laurin series and limits by series, eight decimal-literal cases, the
 algebra 2 chains, the number-theory chains (`gcd`, `lcm`, `irem`, `iquo`),
 the rational-simplification chains (`normal`, `simplify`), six refused ODE
-exercises, and the `vectors`, `algebra` and `analysis` corpora for vector and
-curve rules, partial fractions, systems, inequalities, absolute values,
-rational/exponential/log/trig equations, repeated roots, series tests and
-integral applications.
+exercises, and the `vectors`, `algebra`, `analysis` and `synthetic` corpora
+for vector and curve rules, partial fractions, systems, inequalities,
+absolute values, rational/exponential/log/trig equations, repeated roots,
+series tests, integral applications and synthetic division.
 
 | tag | problems | with steps | no steps | median steps | median ms |
 |---|---|---|---|---|---|
-| absolute | 9 | 9 | 0 | 2 | 2 |
-| application | 3 | 3 | 0 | 6 | 12 |
+| absolute | 10 | 10 | 0 | 2.5 | 1.0 |
+| application | 3 | 3 | 0 | 6 | 19 |
 | complete-square | 3 | 3 | 0 | 5 | 1 |
 | complex-arith | 13 | 13 | 0 | 1 | 1 |
 | complex-zeros | 10 | 10 | 0 | 10.0 | 2.0 |
-| curve | 20 | 20 | 0 | 4.5 | 1.0 |
+| curve | 22 | 22 | 0 | 4.5 | 1.0 |
 | decimal | 8 | 8 | 0 | 3.5 | 1.0 |
 | degree | 2 | 2 | 0 | 2.0 | 1.0 |
 | derivative | 55 | 55 | 0 | 5 | 1 |
-| division | 4 | 4 | 0 | 8.0 | 1.0 |
+| division | 7 | 7 | 0 | 9 | 1 |
 | exponential | 6 | 6 | 0 | 7.5 | 2.5 |
-| factor | 20 | 19 | 1 | 4 | 1 |
+| factor | 20 | 19 | 1 | 4 | 2 |
 | gcd | 2 | 2 | 0 | 2.5 | 1.0 |
 | gradient | 2 | 0 | 2 | 0 | 0 |
 | implicit | 6 | 6 | 0 | 6.0 | 1.0 |
 | implicitdiff | 1 | 1 | 0 | 5 | 1 |
-| inequality | 10 | 10 | 0 | 7.0 | 2.5 |
+| inequality | 10 | 10 | 0 | 7.0 | 1.0 |
 | integral | 107 | 103 | 4 | 6 | 3 |
 | iquo | 1 | 1 | 0 | 2 | 1 |
 | irem | 1 | 1 | 0 | 2 | 1 |
 | lcm | 2 | 2 | 0 | 2.0 | 1.0 |
-| limit | 40 | 39 | 1 | 2 | 1 |
-| logarithm | 6 | 6 | 0 | 5.0 | 1.5 |
+| limit | 41 | 40 | 1 | 2.0 | 2.0 |
+| logarithm | 6 | 6 | 0 | 5.0 | 2.0 |
 | normal | 2 | 2 | 0 | 1.0 | 1.0 |
 | ode | 6 | 0 | 6 | 0 | 0 |
-| partialfraction | 4 | 4 | 0 | 6.0 | 2.0 |
-| poly-from-zeros | 6 | 6 | 0 | 7.0 | 1.5 |
-| rational | 4 | 4 | 0 | 10.0 | 2.0 |
+| partialfraction | 5 | 5 | 0 | 6 | 2 |
+| poly-from-zeros | 6 | 6 | 0 | 7.0 | 1.0 |
+| rational | 6 | 6 | 0 | 8.0 | 2.0 |
 | series | 29 | 29 | 0 | 5 | 2 |
 | simplify | 2 | 2 | 0 | 1.0 | 1.0 |
 | solve | 12 | 8 | 4 | 4.0 | 1.0 |
-| sum | 32 | 32 | 0 | 5.0 | 3.0 |
-| system | 7 | 7 | 0 | 6 | 2 |
-| trig | 15 | 15 | 0 | 4 | 3 |
+| sum | 36 | 36 | 0 | 5.0 | 4.5 |
+| system | 7 | 7 | 0 | 6 | 1 |
+| trig | 15 | 15 | 0 | 4 | 4 |
 | units | 4 | 0 | 4 | 0 | 0 |
 | vector | 12 | 12 | 0 | 4.0 | 1.0 |
 | vertex | 6 | 6 | 0 | 12.0 | 1.0 |
-| **all** | **472** | **450** | **22** | | |
+| **all** | **486** | **464** | **22** | | |
 
 By corpus: core 56 of 62, guide 126 of 127, guide2 52 of 54, known 2 of 11,
-units 0 of 4, algebra2 41 of 41, vectors 32 of 32, algebra 85 of 85,
-analysis 56 of 56.
+units 0 of 4, algebra2 41 of 41, vectors 34 of 34, algebra 89 of 89,
+analysis 61 of 61, synthetic 3 of 3.
 
-- **Lines** (`check.py`): 1611 proved, 442 unproved, 0 failed, 1141 skipped
+- **Lines** (`check.py`): 1655 proved, 467 unproved, 0 failed, 1189 skipped
   (definitions, conditions, substitutions, equations, `±`, series and the
   display-text lines of vectors and curves).  The unproved are substitutions
   (`integrate(f,x)=integrate(g,u)`, true only with `u` and `du`), equation
@@ -78,10 +78,11 @@ analysis 56 of 56.
   nonzero.
 - **Chains** (`chains.py`): no problem.  Decimal literals in series inputs
   normalize to their exact fractions so the chain's first line is found.
-- **Rules** (`rules.py`, from `steps.py run --rules`): 360 of the engine's 481
-  stable rule ids are used, in 2779 steps across 450 problems; the 121 unused
+- **Rules** (`rules.py`, from `steps.py run --rules`): 379 of the engine's 481
+  stable rule ids are used, in 2881 steps across 464 problems; the 102 unused
   ids are listed in `RULE_COVERAGE.md`.  Each `steps` step now carries its
-  stable `rule` id, and alternate methods carry a stable `method_id`.
+  stable `rule` id, and alternate methods carry a stable `method_id` (the
+  `synthetic` corpus runs with `--method 1` to exercise synthetic division).
 - **Decimals** (`core.txt`, tag `decimal`): `diff`, indefinite and definite
   `integrate`, `limit`, `series`, `solve` and a real `0.5` denominator all
   get steps, with every decimal read as its exact fraction.

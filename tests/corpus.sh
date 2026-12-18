@@ -22,10 +22,10 @@ trap 'rm -rf "$OUT"' EXIT
 
 # the floors (2026-12-18, giac-flow over GeoGebra's Giac 4a4fd40, and
 # the algebra 2 and number-theory chains of FlowCE PR #7)
-PROBLEMS=472
-WITH_STEPS=450
-LINES_PROVED=1611
-RULES_USED=360
+PROBLEMS=486
+WITH_STEPS=464
+LINES_PROVED=1655
+RULES_USED=379
 
 passed=0
 failed=0
@@ -38,8 +38,10 @@ else
     fail "parser and checker tests: $(tail -n 5 "$OUT/unit.log" | tr '\n' ' ')"
 fi
 
-for c in core guide guide2 known units algebra2 vectors algebra analysis; do
-    python3 "$CORPUS/steps.py" run "$CORPUS/corpus/$c.txt" --out "$OUT/$c" --rules > "$OUT/run-$c.log" 2>&1 ||
+for c in core guide guide2 known units algebra2 vectors algebra analysis synthetic; do
+    method=""
+    [ "$c" = synthetic ] && method="--method 1"
+    python3 "$CORPUS/steps.py" run "$CORPUS/corpus/$c.txt" --out "$OUT/$c" --rules $method > "$OUT/run-$c.log" 2>&1 ||
         fail "run $c: $(tail -n 3 "$OUT/run-$c.log" | tr '\n' ' ')"
 done
 counts=$(python3 -I - "$OUT" <<'PY'
