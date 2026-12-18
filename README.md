@@ -179,8 +179,9 @@ refused before anything runs: Giac's file and system commands (`read`,
 `write`, `system`), what parses a string at run time (`expr`, `eval`) and
 assignment are not on it.  Giac's progress messages do not reach stdout.
 
-Calls are serialized across the process (Giac's interruption flags and the
-step engine's state are global); each session has its own Giac context.
+Calls are serialized across the process (the step engine's state is global);
+each session has its own Giac context.  Timeouts and `gf_interrupt` raise
+Giac's interruption flags atomically, and one timer thread serves every call.
 
 Three ways to use it:
 
@@ -193,7 +194,9 @@ Three ways to use it:
 
 `tests/api.sh` runs the API's tests (`tests/api_test.cc`), checks the server
 and the shared library's exports; CI runs it on Linux, macOS and Windows
-with `tests/smoke.sh`, and `tests/corpus.sh` on Linux and macOS.
+with `tests/smoke.sh`, and `tests/corpus.sh` on Linux and macOS.  The API
+tests include repeated timeouts and concurrent `gf_interrupt` calls, and CI
+also builds and runs them with ThreadSanitizer (`-DGIAC_FLOW_TSAN=ON`).
 
 ## License
 

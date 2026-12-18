@@ -68,6 +68,29 @@ jobs:
       - name: API
         run: tests/api.sh build-asan | tee api.log; tests/ci-annotate.sh sanitizers api.log
 
+  tsan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TSAN_OPTIONS: halt_on_error=1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Prerequisites
+        run: sudo apt-get update -q && sudo apt-get install -y -q libgmp-dev libmpfr-dev ninja-build
+      - name: Build with ThreadSanitizer
+        run: |
+          cmake -S . -B build-tsan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+                -DGIAC_FLOW_TSAN=ON
+          start=$(date +%s)
+          cmake --build build-tsan -- -k 0 > build.log 2>&1 || { tests/ci-build-errors.sh tsan build.log; exit 1; }
+          echo "::notice title=tsan build::$(( $(date +%s) - start )) s, $(c++ --version | head -1); giac-flow-steps $(du -h build-tsan/giac-flow-steps | cut -f1)"
+      - name: Smoke test
+        run: tests/smoke.sh build-tsan | tee smoke.log; tests/ci-annotate.sh tsan smoke.log
+      - name: API
+        run: tests/api.sh build-tsan | tee api.log; tests/ci-annotate.sh tsan api.log
+
   macos:
     runs-on: macos-latest
     timeout-minutes: 60

@@ -414,43 +414,123 @@ private:
 };
 
 // ----------------------------------------------------------------- timeout
-// Raises Giac's interruption flags after the budget, unless the call ends
-// first.  The desktop Giac then throws out of the computation; the step
-// engine's entry points turn that into undef and its loops test the flag.
+// Raises Giac's atomic interruption flags after the budget, unless the call
+// ends first.  One worker thread serves every call (calls are serialized),
+// instead of starting and joining a thread per call.  The desktop Giac then
+// throws out of the computation; the step engine's entry points turn that
+// into undef and its loops test the flags.
+void raise_interrupt()
+{
+    giac::ctrl_c.store(true);
+    giac::interrupted.store(true);
+}
+
+void clear_interrupt()
+{
+    giac::ctrl_c.store(false);
+    giac::interrupted.store(false);
+    giac::kbd_interrupted.store(false);
+}
+
+class InterruptTimer {
+public:
+    unsigned long long arm(long ms)
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!worker_.joinable()) {
+            stopping_ = false;
+            worker_ = std::thread([this] { run(); });
+        }
+        ++generation_;
+        active_ = true;
+        fired_ = false;
+        deadline_ = std::chrono::steady_clock::now() +
+                    std::chrono::milliseconds(ms);
+        cv_.notify_one();
+        return generation_;
+    }
+
+    bool cancel(unsigned long long generation)
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (active_ && generation == generation_)
+            active_ = false;
+        const bool hit = fired_ && generation == generation_;
+        cv_.notify_one();
+        return hit;
+    }
+
+    ~InterruptTimer()
+    {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            stopping_ = true;
+            active_ = false;
+        }
+        cv_.notify_one();
+        if (worker_.joinable() && worker_.get_id() != std::this_thread::get_id())
+            worker_.join();
+    }
+
+private:
+    void run()
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        while (!stopping_) {
+            if (!active_) {
+                cv_.wait(lock, [this] { return stopping_ || active_; });
+                continue;
+            }
+            const unsigned long long generation = generation_;
+            if (cv_.wait_until(lock, deadline_, [this, generation] {
+                    return stopping_ || !active_ || generation_ != generation;
+                }))
+                continue;
+            active_ = false;
+            fired_ = true;
+            raise_interrupt();
+        }
+    }
+
+    std::mutex mutex_;
+    std::condition_variable cv_;
+    std::thread worker_;
+    bool stopping_ = false;
+    bool active_ = false;
+    bool fired_ = false;
+    unsigned long long generation_ = 0;
+    std::chrono::steady_clock::time_point deadline_;
+};
+
+InterruptTimer &interrupt_timer()
+{
+    static InterruptTimer timer;
+    return timer;
+}
+
 class Alarm {
 public:
-    explicit Alarm(long ms) : done_(false), hit_(false)
+    explicit Alarm(long ms)
     {
-        if (ms <= 0)
-            return;
-        thread_ = std::thread([this, ms] {
-            std::unique_lock<std::mutex> lock(mutex_);
-            if (!ended_.wait_for(lock, std::chrono::milliseconds(ms),
-                                 [this] { return done_; })) {
-                hit_ = true;
-                giac::ctrl_c = giac::interrupted = true;
-            }
-        });
+        if (ms > 0) {
+            generation_ = interrupt_timer().arm(ms);
+            armed_ = true;
+        }
     }
     ~Alarm() { stop(); }
     void stop()
     {
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            done_ = true;
+        if (armed_) {
+            hit_ = interrupt_timer().cancel(generation_);
+            armed_ = false;
         }
-        ended_.notify_one();
-        if (thread_.joinable())
-            thread_.join();
     }
     bool hit() const { return hit_; }
 
 private:
-    bool done_;
-    std::atomic<bool> hit_;
-    std::mutex mutex_;
-    std::condition_variable ended_;
-    std::thread thread_;
+    bool armed_ = false;
+    bool hit_ = false;
+    unsigned long long generation_ = 0;
 };
 
 std::mutex engine; // one call at a time, process-wide
@@ -832,7 +912,7 @@ void gf_interrupt(gf_session *s)
 {
     if (s && s->running) {
         s->stopped = true;
-        giac::ctrl_c = giac::interrupted = true;
+        raise_interrupt();
     }
 }
 
@@ -885,7 +965,7 @@ char *gf_call(gf_session *s, const char *request_json)
         if (repeatable)
             s->fresh_context();
         contextptr = s->ctx;
-        giac::ctrl_c = giac::interrupted = giac::kbd_interrupted = false;
+        clear_interrupt();
         s->stopped = false;
         if (repeatable) {
             *giac::rand_seed(s->ctx) = first_random_state(s->ctx);
@@ -919,7 +999,7 @@ char *gf_call(gf_session *s, const char *request_json)
             alarm.stop();
             hit = alarm.hit() || s->stopped;
         }
-        giac::ctrl_c = giac::interrupted = giac::kbd_interrupted = false;
+        clear_interrupt();
         if (hit) {
             // a computation stopped half way leaves Giac's state uncertain: the
             // next call starts from a fresh context

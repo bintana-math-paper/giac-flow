@@ -272,6 +272,35 @@ int main()
     r = call(s, {{"op", "steps"}, {"expr", "diff(x^2*sin(x),x)"}});
     check(r["ok"] == true, "after an interruption the session works", r);
 
+    // repeated timeouts and interrupters racing on one running call exercise
+    // the reusable timer and the atomic interruption flags
+    for (int i = 0; i < 5; ++i) {
+        r = call(s, {{"op", "eval"}, {"expr", "ifactor(2^199-1)"},
+                     {"timeout_ms", 30}});
+        check(r["timeout"] == true && r["error_code"] == "timeout",
+              "repeated timeout " + std::to_string(i), r);
+    }
+    r = call(s, {{"op", "eval"}, {"expr", "2+2"}});
+    check(r["answer"] == "4", "after repeated timeouts the session works", r);
+    for (int i = 0; i < 2; ++i) {
+        std::thread first([s] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            gf_interrupt(s);
+        });
+        std::thread second([s] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(25));
+            gf_interrupt(s);
+        });
+        r = call(s, {{"op", "eval"}, {"expr", "ifactor(2^199-1)"}});
+        first.join();
+        second.join();
+        check(r["timeout"] == true && r["error_code"] == "interrupted",
+              "two interrupters stop one call " + std::to_string(i), r);
+        r = call(s, {{"op", "eval"}, {"expr", "2+2"}});
+        check(r["answer"] == "4",
+              "after concurrent interrupts the session works " + std::to_string(i), r);
+    }
+
     // two sessions
     gf_session *t = gf_open(nullptr);
     r = call(t, {{"op", "eval"}, {"expr", "sqrt(8)"}});

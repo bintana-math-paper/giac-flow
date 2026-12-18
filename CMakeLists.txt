@@ -33,6 +33,18 @@ if(GIAC_FLOW_SANITIZERS)
     add_link_options(-fsanitize=address,undefined -fno-sanitize=alignment)
 endif()
 
+# ThreadSanitizer for the API's timeout and interruption threads.  It is
+# separate from GIAC_FLOW_SANITIZERS (ASan/UBSan): the two runtimes cannot
+# be combined, and TSAN needs its own build.
+option(GIAC_FLOW_TSAN "Enable ThreadSanitizer" OFF)
+if(GIAC_FLOW_TSAN)
+    if(GIAC_FLOW_SANITIZERS)
+        message(FATAL_ERROR "GIAC_FLOW_TSAN and GIAC_FLOW_SANITIZERS are mutually exclusive")
+    endif()
+    add_compile_options(-fsanitize=thread -fno-omit-frame-pointer -g)
+    add_link_options(-fsanitize=thread)
+endif()
+
 # GIAC_FLOW_STATIC_GMP and GIAC_FLOW_STATIC_MPFR link either statically, for
 # a plugin or a library shipped where it is missing: the Bintana runtime for
 # Windows carries GMP's DLL but not MPFR's, so its plugin links MPFR in and
