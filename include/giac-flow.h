@@ -83,14 +83,15 @@ typedef struct gf_session gf_session;
 
 /* A session with its options, or NULL for the defaults:
  * {"digits":12, "timeout_ms":20000, "repeatable":true}.  NULL when the
- * options are not valid JSON. */
+ * options are not a JSON object or a known field has the wrong type. */
 GF_API gf_session *gf_open(const char *options_json);
 
 /* Ends the session.  NULL is accepted. */
 GF_API void gf_close(gf_session *session);
 
 /* Answers a request; the answer is JSON and is freed with gf_free.  Never
- * NULL: a malformed request is an answer with "ok":false. */
+ * NULL: a malformed request or a field of the wrong type is an answer with
+ * "ok":false. */
 GF_API char *gf_call(gf_session *session, const char *request_json);
 
 /* Frees an answer of gf_call. */

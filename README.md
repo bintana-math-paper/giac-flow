@@ -89,9 +89,10 @@ gf_close(s);
 | `version` | | `version` |
 
 Every answer has `ok`, `error`, `timeout`, `ms` and `warnings`, and a
-failed call answers its op's fields too, empty.  `timeout_ms` in any request
-overrides the session's budget, and `gf_interrupt` stops a call from another
-thread.
+failed call answers its op's fields too, empty.  A request field of the wrong
+type is refused with `"ok":false`, never an exception across the C API.
+`timeout_ms` in any request overrides the session's budget, and `gf_interrupt`
+stops a call from another thread.
 
 **A decimal point.**  A call writes and reads decimals in the C locale, on
 its own thread only, whatever the host's locale (libqalculate, for one, sets

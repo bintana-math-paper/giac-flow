@@ -17,6 +17,8 @@
 #include <chrono>
 #include <climits>
 #include <clocale>
+#include <limits>
+#include <memory>
 #include <cctype>
 #include <condition_variable>
 #include <cstdlib>
@@ -488,12 +490,13 @@ struct gf_session {
 
     void fresh_context()
     {
-        delete ctx;
-        ctx = new giac::context;
-        first_random_state(ctx);
+        std::unique_ptr<giac::context> next(new giac::context);
+        first_random_state(next.get());
         first_global_random_state();
-        giac::decimal_digits(digits, ctx);
-        giac::logptr(&log, ctx);
+        giac::decimal_digits(digits, next.get());
+        giac::logptr(&log, next.get());
+        delete ctx;
+        ctx = next.release();
     }
 };
 
@@ -506,6 +509,28 @@ char *json_answer(const json &j)
     if (out)
         std::memcpy(out, s.c_str(), s.size() + 1);
     return out;
+}
+
+// Read a JSON integer that fits T, without letting nlohmann throw.
+template <typename T>
+bool json_integer(const json &j, T &out)
+{
+    if (!j.is_number_integer())
+        return false;
+    long long value;
+    if (j.is_number_unsigned()) {
+        const unsigned long long u = j.get<unsigned long long>();
+        if (u > static_cast<unsigned long long>(std::numeric_limits<T>::max()))
+            return false;
+        value = static_cast<long long>(u);
+    } else {
+        value = j.get<long long>();
+    }
+    if (value < static_cast<long long>(std::numeric_limits<T>::min()) ||
+        value > static_cast<long long>(std::numeric_limits<T>::max()))
+        return false;
+    out = static_cast<T>(value);
+    return true;
 }
 
 // An answer's fields for its op, empty: a failed call (a refusal, an error,
@@ -539,8 +564,16 @@ json failure(const std::string &message, const std::string &op = "")
 // the list.
 bool parse(const json &req, giac::context *ctx, giac::gen &g, std::string &error)
 {
+    bool exact = true;
+    if (req.contains("exact")) {
+        if (!req["exact"].is_boolean()) {
+            error = "exact must be a boolean";
+            return false;
+        }
+        exact = req["exact"].get<bool>();
+    }
     std::string text = req.value("expr", std::string());
-    if (req.value("exact", true))
+    if (exact)
         text = exact_decimals(text);
     giac::first_error_line(0, ctx);
     g = giac::gen(text, ctx);
@@ -570,7 +603,11 @@ json eval_request(const json &req, gf_session *s)
     }
     giac::gen r;
     if (req.contains("digits")) {
-        const int digits = req["digits"].get<int>();
+        int digits = 0;
+        if (!json_integer(req["digits"], digits) || digits < 0) {
+            out["error"] = "digits must be a non-negative integer";
+            return out;
+        }
         r = giac::_evalf(giac::makesequence(g, digits), s->ctx);
     } else {
         r = answer_of(g, s->ctx);
@@ -590,6 +627,11 @@ json steps_request(const json &req, gf_session *s)
         out["error"] = error;
         return out;
     }
+    int method = 0;
+    if (req.contains("method") && !json_integer(req["method"], method)) {
+        out["error"] = "method must be an integer";
+        return out;
+    }
     // a textbook factorization is over the rationals: x^10-1 into (x-1),
     // (x+1) and two quartics, not quadratics over Q(sqrt(5)), and so is the
     // answer its chain ends at (25x^4-49 is (5x^2-7)(5x^2+7)); eval keeps
@@ -597,7 +639,7 @@ json steps_request(const json &req, gf_session *s)
     const bool roots = giac::withsqrt(s->ctx);
     if (g.is_symb_of_sommet(giac::at_factor))
         giac::withsqrt(false, s->ctx);
-    steps_method = req.value("method", 0);
+    steps_method = method;
     std::vector<step_t> steps;
     bool ok = false;
     giac::gen answer;
@@ -653,19 +695,44 @@ extern "C" {
 
 gf_session *gf_open(const char *options_json)
 {
-    json options = json::object();
-    if (options_json && *options_json) {
-        options = json::parse(options_json, nullptr, false);
-        if (options.is_discarded() || !options.is_object())
+    try {
+        json options = json::object();
+        if (options_json && *options_json) {
+            options = json::parse(options_json, nullptr, false);
+            if (options.is_discarded() || !options.is_object())
+                return nullptr;
+        }
+        int digits = 12;
+        long timeout_ms = 20000;
+        bool repeatable = true;
+        if (options.contains("digits")) {
+            if (!json_integer(options["digits"], digits))
+                return nullptr;
+        }
+        if (options.contains("timeout_ms")) {
+            if (!json_integer(options["timeout_ms"], timeout_ms))
+                return nullptr;
+        }
+        if (options.contains("repeatable")) {
+            if (!options["repeatable"].is_boolean())
+                return nullptr;
+            repeatable = options["repeatable"].get<bool>();
+        }
+        std::lock_guard<std::mutex> lock(engine);
+        gf_session *s = new gf_session;
+        s->digits = digits;
+        s->timeout_ms = timeout_ms;
+        s->repeatable = repeatable;
+        try {
+            s->fresh_context();
+        } catch (...) {
+            delete s;
             return nullptr;
+        }
+        return s;
+    } catch (...) {
+        return nullptr;
     }
-    gf_session *s = new gf_session;
-    s->digits = options.value("digits", 12);
-    s->timeout_ms = options.value("timeout_ms", 20000L);
-    s->repeatable = options.value("repeatable", true);
-    std::lock_guard<std::mutex> lock(engine);
-    s->fresh_context();
-    return s;
 }
 
 void gf_close(gf_session *s)
@@ -699,78 +766,102 @@ char *gf_call(gf_session *s, const char *request_json)
 {
     if (!s)
         return json_answer(failure("no session"));
-    json req = json::parse(request_json ? request_json : "", nullptr, false);
-    if (req.is_discarded() || !req.is_object())
-        return json_answer(failure("the request is not a JSON object"));
-    const std::string op = req.value("op", std::string());
-    if (op == "version") {
-        json out = skeleton(op);
-        out["ok"] = true;
-        out["version"] = gf_version();
-        return json_answer(out);
-    }
-    if (op != "eval" && op != "steps" && op != "analyze")
-        return json_answer(failure("unknown op '" + op + "'"));
-    if (!req.contains("expr") || !req["expr"].is_string())
-        return json_answer(failure("the request has no \"expr\" string"));
-
-    std::lock_guard<std::mutex> lock(engine);
-    CNumbers c_numbers;
-    const bool repeatable = req.value("repeatable", s->repeatable);
-    // A repeatable call starts from a fresh context: Giac's integrator and
-    // algebraic-extension code leave state in the context that can change a
-    // later answer (the benchmark's KI-017: the same integral answers one way
-    // alone and another after an earlier integral).  A fresh context costs
-    // microseconds and guarantees one question, one answer.
-    if (repeatable)
-        s->fresh_context();
-    contextptr = s->ctx;
-    giac::ctrl_c = giac::interrupted = giac::kbd_interrupted = false;
-    s->stopped = false;
-    s->running = true;
-    if (repeatable) {
-        *giac::rand_seed(s->ctx) = first_random_state(s->ctx);
-        *giac::rand_seed((const giac::context *)nullptr) =
-            first_global_random_state();
-    }
-    s->warnings.clear();
-    const long budget = req.value("timeout_ms", s->timeout_ms);
-    const auto start = std::chrono::steady_clock::now();
-    json out;
-    bool hit = false;
-    {
-        Alarm alarm(budget);
-        try {
-            if (op == "eval")
-                out = eval_request(req, s);
-            else if (op == "steps")
-                out = steps_request(req, s);
-            else
-                out = analyze_request(req, s);
-        } catch (const std::exception &e) {
-            out = failure(e.what(), op);
+    std::string op;
+    try {
+        json req = json::parse(request_json ? request_json : "", nullptr, false);
+        if (req.is_discarded() || !req.is_object())
+            return json_answer(failure("the request is not a JSON object"));
+        if (!req.contains("op") || !req["op"].is_string())
+            return json_answer(failure("the request has no \"op\" string"));
+        op = req["op"].get<std::string>();
+        if (op != "version" && op != "eval" && op != "steps" && op != "analyze")
+            return json_answer(failure("unknown op '" + op + "'"));
+        bool repeatable = s->repeatable;
+        if (req.contains("repeatable")) {
+            if (!req["repeatable"].is_boolean())
+                return json_answer(failure("repeatable must be a boolean", op));
+            repeatable = req["repeatable"].get<bool>();
         }
-        alarm.stop();
-        hit = alarm.hit() || s->stopped;
+        long budget = s->timeout_ms;
+        if (req.contains("timeout_ms")) {
+            if (!json_integer(req["timeout_ms"], budget))
+                return json_answer(failure("timeout_ms must be an integer", op));
+        }
+        if (op == "version") {
+            json out = skeleton(op);
+            out["ok"] = true;
+            out["version"] = gf_version();
+            return json_answer(out);
+        }
+        if (!req.contains("expr") || !req["expr"].is_string())
+            return json_answer(failure("the request has no \"expr\" string", op));
+
+        std::lock_guard<std::mutex> lock(engine);
+        CNumbers c_numbers;
+        // A repeatable call starts from a fresh context: Giac's integrator and
+        // algebraic-extension code leave state in the context that can change a
+        // later answer (the benchmark's KI-017: the same integral answers one way
+        // alone and another after an earlier integral).  A fresh context costs
+        // microseconds and guarantees one question, one answer.
+        if (repeatable)
+            s->fresh_context();
+        contextptr = s->ctx;
+        giac::ctrl_c = giac::interrupted = giac::kbd_interrupted = false;
+        s->stopped = false;
+        if (repeatable) {
+            *giac::rand_seed(s->ctx) = first_random_state(s->ctx);
+            *giac::rand_seed((const giac::context *)nullptr) =
+                first_global_random_state();
+        }
+        s->warnings.clear();
+        const auto start = std::chrono::steady_clock::now();
+        json out;
+        bool hit = false;
+        {
+            std::atomic<bool> &running = s->running;
+            struct RunningGuard {
+                std::atomic<bool> &flag;
+                explicit RunningGuard(std::atomic<bool> &f) : flag(f) { flag = true; }
+                ~RunningGuard() { flag = false; }
+            } running_guard(running);
+            Alarm alarm(budget);
+            try {
+                if (op == "eval")
+                    out = eval_request(req, s);
+                else if (op == "steps")
+                    out = steps_request(req, s);
+                else
+                    out = analyze_request(req, s);
+            } catch (const std::exception &) {
+                out = failure("internal error", op);
+            } catch (...) {
+                out = failure("internal error", op);
+            }
+            alarm.stop();
+            hit = alarm.hit() || s->stopped;
+        }
+        giac::ctrl_c = giac::interrupted = giac::kbd_interrupted = false;
+        if (hit) {
+            // a computation stopped half way leaves Giac's state uncertain: the
+            // next call starts from a fresh context
+            s->fresh_context();
+            out = failure(s->stopped ? "interrupted"
+                                     : "the engine did not finish within " +
+                                           std::to_string(budget) + " ms",
+                          op);
+            out["timeout"] = true;
+        } else {
+            out["timeout"] = false;
+        }
+        out["warnings"] = s->warnings.take();
+        out["ms"] = std::chrono::duration<double, std::milli>(
+                        std::chrono::steady_clock::now() - start).count();
+        return json_answer(out);
+    } catch (const std::exception &) {
+        return json_answer(failure("internal error", op));
+    } catch (...) {
+        return json_answer(failure("internal error", op));
     }
-    s->running = false;
-    giac::ctrl_c = giac::interrupted = giac::kbd_interrupted = false;
-    if (hit) {
-        // a computation stopped half way leaves Giac's state uncertain: the
-        // next call starts from a fresh context
-        s->fresh_context();
-        out = failure(s->stopped ? "interrupted"
-                                 : "the engine did not finish within " +
-                                       std::to_string(budget) + " ms",
-                      op);
-        out["timeout"] = true;
-    } else {
-        out["timeout"] = false;
-    }
-    out["warnings"] = s->warnings.take();
-    out["ms"] = std::chrono::duration<double, std::milli>(
-                    std::chrono::steady_clock::now() - start).count();
-    return json_answer(out);
 }
 
 } // extern "C"

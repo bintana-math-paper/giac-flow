@@ -49,6 +49,18 @@ int main()
     gf_session *s = gf_open("{\"digits\":12,\"timeout_ms\":20000}");
     check(s != nullptr, "a session opens");
     check(gf_open("not json") == nullptr, "options that are not JSON are refused");
+    check(gf_open("[]") == nullptr, "options that are not an object are refused");
+    check(gf_open("{\"digits\":\"12\"}") == nullptr,
+          "options with a non-number digits are refused");
+    check(gf_open("{\"digits\":1.5}") == nullptr,
+          "options with a fractional digits are refused");
+    check(gf_open("{\"timeout_ms\":\"100\"}") == nullptr,
+          "options with a non-number timeout_ms are refused");
+    check(gf_open("{\"repeatable\":\"yes\"}") == nullptr,
+          "options with a non-boolean repeatable are refused");
+    gf_session *typed = gf_open("{\"digits\":5,\"timeout_ms\":1000,\"repeatable\":false}");
+    check(typed != nullptr, "options with the right types open");
+    gf_close(typed);
 
     json r = call(s, {{"op", "version"}});
     check(r["ok"] == true && has(r, "version", "giac-flow"), "version", r);
@@ -100,6 +112,44 @@ int main()
     char *raw = gf_call(s, "{not json");
     check(json::parse(raw, nullptr, false)["ok"] == false, "a request that is not JSON");
     gf_free(raw);
+
+    // typed request fields: a bad type is a clean refusal, never an exception
+    // across the C boundary, and the session still works afterwards
+    r = call(s, json{{"op", 3}});
+    check(r["ok"] == false && has(r, "error", "op"), "a non-string op is refused", r);
+    r = call(s, json{{"op", nullptr}});
+    check(r["ok"] == false && has(r, "error", "op"), "a null op is refused", r);
+    r = call(s, {{"op", "eval"}, {"expr", "2+2"}, {"timeout_ms", "x"}});
+    check(r["ok"] == false && has(r, "error", "timeout_ms") &&
+              !has(r, "error", "json.exception"),
+          "a non-number timeout_ms is refused cleanly", r);
+    r = call(s, {{"op", "eval"}, {"expr", "2+2"}, {"timeout_ms", true}});
+    check(r["ok"] == false && has(r, "error", "timeout_ms"),
+          "a boolean timeout_ms is refused cleanly", r);
+    r = call(s, {{"op", "eval"}, {"expr", "2+2"}, {"timeout_ms", 1.5}});
+    check(r["ok"] == false && has(r, "error", "timeout_ms"),
+          "a fractional timeout_ms is refused cleanly", r);
+    r = call(s, {{"op", "eval"}, {"expr", "2+2"}, {"repeatable", "yes"}});
+    check(r["ok"] == false && has(r, "error", "repeatable"),
+          "a non-boolean repeatable is refused cleanly", r);
+    r = call(s, {{"op", "eval"}, {"expr", "2+2"}, {"exact", "yes"}});
+    check(r["ok"] == false && has(r, "error", "exact") &&
+              !has(r, "error", "json.exception"),
+          "a non-boolean exact is refused cleanly", r);
+    r = call(s, {{"op", "eval"}, {"expr", "2+2"}, {"digits", "x"}});
+    check(r["ok"] == false && has(r, "error", "digits"),
+          "a non-number digits is refused cleanly", r);
+    r = call(s, {{"op", "eval"}, {"expr", "2+2"}, {"digits", 1.5}});
+    check(r["ok"] == false && has(r, "error", "digits"),
+          "a fractional digits is refused cleanly", r);
+    r = call(s, {{"op", "eval"}, {"expr", "2+2"}, {"digits", -1}});
+    check(r["ok"] == false && has(r, "error", "digits"),
+          "a negative digits is refused cleanly", r);
+    r = call(s, {{"op", "steps"}, {"expr", "1+1"}, {"method", "x"}});
+    check(r["ok"] == false && has(r, "error", "method"),
+          "a non-number method is refused cleanly", r);
+    r = call(s, {{"op", "eval"}, {"expr", "2+2"}});
+    check(r["answer"] == "4", "after a typed request refusal the session works", r);
 
     // steps
     r = call(s, {{"op", "steps"}, {"expr", "integrate(x*sin(x),x)"}});
