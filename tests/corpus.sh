@@ -20,8 +20,8 @@ CORPUS="$ROOT/corpus"
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 
-# the floors (2026-12-12, giac-flow over GeoGebra's Giac 1176b28, and
-# the algebra 2 chains of FlowCE PR #7)
+# the floors (2026-12-18, giac-flow over GeoGebra's Giac 4a4fd40, and
+# the algebra 2 and number-theory chains of FlowCE PR #7)
 PROBLEMS=299
 WITH_STEPS=277
 LINES_PROVED=1302

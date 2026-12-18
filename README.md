@@ -37,18 +37,19 @@ format of FlowCE's host driver (`-p` evaluates), for the step corpus.
 
 ## The step corpus
 
-`corpus/` is the measured coverage: 228 school and university exercises
+`corpus/` is the measured coverage: 299 school and university exercises
 (derivatives, integrals, limits, series, sums, equations, factorisations and
 algebra 2: complex zeros, a polynomial from its zeros, division, vertex form,
 completing the square), a runner and two checkers, one for each line's
 identity and one for the chain (it starts at its operation, ends at the
 answer, claims nothing the answer contradicts).  `tests/corpus.sh` runs all of
-it against floors, in the Linux and macOS CI: 211 of 228 problems with steps,
-926 identity lines proved and none wrong, no chain problem, and the chains the
+it against floors, in the Linux and macOS CI: 277 of 299 problems with steps,
+1302 identity lines proved and none wrong, no chain problem, and the chains the
 engine once got wrong (`corpus/known.txt`) right or refused.  See
 [corpus/README.md](corpus/README.md) and [corpus/RESULTS.md](corpus/RESULTS.md).
 
-Against FlowCE's calculator build, on the same corpus:
+Against FlowCE's calculator build, on the earlier 195-problem corpus it was
+measured on:
 
 | | |
 |---|---:|

@@ -23,6 +23,10 @@ jobs:
           sudo locale-gen de_DE.UTF-8
       - name: Upstream divergence
         run: tests/upstream.sh | tee upstream.log; tests/ci-annotate.sh linux upstream.log
+      - name: Step texts
+        run: python3 tools/catpack.py --check src/steps/steps.cc src/steps/steps_text.h ST st SP
+      - name: Docs
+        run: tests/docs.sh
       - name: Build
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo

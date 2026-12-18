@@ -1,4 +1,4 @@
-// steps_text.h - written by tools/catpack.py from src/steps.cc's ST("...") texts: do not
+// steps_text.h - written by tools/catpack.py from src/steps/steps.cc's ST("...") texts: do not
 // edit (edit steps.cc and run tools/catpack.py; scripts/build_v15.sh does).  456 texts,
 // 12781 bytes of text in 12325 on the calculator (st_keys and st_offs serve the compiler only)
 #define ST_N 456

@@ -11,6 +11,11 @@ runs on the desktop Giac in `vendor/giac`.
 | `analyze.cc`, `analyze.h` | `src/` | two range inserts; the log pointer takes the desktop Giac's type; `analyze.h` includes `flow_compat.h` |
 | `answer.cc`, `answer.h` | `src/` | one range insert; `flow_compat.h` in place of the calculator's `kdisplay.h`; `poly_all`, the with-sqrt setting around `factor(p)`, and the complex answer of `solve`/`csolve`/`cfactor` from FlowCE PR #7 |
 
+`steps_text.h` is generated from the `ST("...")` texts in `steps.cc` by
+`python3 tools/catpack.py src/steps/steps.cc src/steps/steps_text.h ST st SP`;
+`--check` verifies the checked-in header, and CMake exposes `check-steps-text`
+(and `steps-text` to regenerate it) when Python 3 is available.
+
 The algebra 2 chains of [FlowCE PR #7](https://github.com/tommyb3ll/FlowCE/pull/7)
 are on top of that commit: csolve and cfactor with the Fundamental Theorem,
 a polynomial from its zeros (`expand`, `pcoeff`), `quo`/`rem`/`quorem` and

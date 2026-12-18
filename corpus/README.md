@@ -75,6 +75,7 @@ python3 corpus/steps.py report corpus/results/core/steps.jsonl
 python3 corpus/check.py corpus/results/core/steps.jsonl
 python3 corpus/chains.py corpus/results/core/steps.jsonl
 (cd corpus && python3 -m unittest test_parse test_check test_chains)
+tests/docs.sh                                   # docs quote the floors
 ```
 
 `run` writes `results/<name>/raw/*.txt` (the engine's output, untouched) and
@@ -85,13 +86,13 @@ with no steps.  `results/` is ignored by git; a measured report is
 
 ## Status
 
-On giac-flow (`RESULTS.md`, plus `corpus/algebra2.txt`): 267 of 289 problems
-get steps; the line checker proves 1 285 identity clauses, leaves 155
-unproved and finds none wrong; the chain checker finds no problem.  The
-refusals are honest (non-elementary integrals, `e^x=x`, a three-variable
-factorisation, units, the six ODE `dsolve` exercises the paper solves in
-`OdeSolve`), except two: the two `grad` exercises have an answer but no step
-chain, and one limit of a power whose exponent and base both depend on `x`.
+On giac-flow (`RESULTS.md`, plus `corpus/algebra2.txt`): 277 of 299 problems
+get steps; the line checker proves 1302 identity clauses, leaves 155 unproved
+and finds none wrong; the chain checker finds no problem.  The refusals are
+honest (non-elementary integrals, `e^x=x`, a three-variable factorisation,
+units, the six ODE `dsolve` exercises the paper solves in `OdeSolve`), apart
+from the gaps: the two `grad` exercises have an answer but no step chain, and
+one limit of a power whose exponent and base both depend on `x`.
 The **former wrong chains** (`corpus/known.txt`) are refused: `dsolve` gets
 no steps, and so do `x^5-x+1=0`, `x^3-2=0` and `x^3-3x+1=0`, of which
 FlowCE's engine said "no real solution from this factor" though each has a

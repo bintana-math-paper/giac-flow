@@ -122,6 +122,24 @@ if(NOT GIAC_COMMIT)
     set(GIAC_COMMIT "unknown")
 endif()
 
+# steps_text.h is generated from steps.cc's ST("...") texts by this script.
+# Building the library does not regenerate it (the header is checked in);
+# these targets regenerate it or check that it matches the source.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+    add_custom_target(steps-text
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/catpack.py
+                ${CMAKE_CURRENT_SOURCE_DIR}/src/steps/steps.cc
+                ${CMAKE_CURRENT_SOURCE_DIR}/src/steps/steps_text.h ST st SP
+        COMMENT "Regenerating src/steps/steps_text.h")
+    add_custom_target(check-steps-text
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/catpack.py
+                --check
+                ${CMAKE_CURRENT_SOURCE_DIR}/src/steps/steps.cc
+                ${CMAKE_CURRENT_SOURCE_DIR}/src/steps/steps_text.h ST st SP
+        COMMENT "Checking src/steps/steps_text.h")
+endif()
+
 # The C API (include/giac-flow.h) over the engine.  Linking it, link the
 # engine whole: implicitdiff registers itself at start and nothing calls it
 # by name.

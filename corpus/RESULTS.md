@@ -4,44 +4,52 @@
 
 Engine: giac-flow, FlowCE's step engine ported to GeoGebra's desktop Giac,
 through the C API (`build/giac-flow-steps`); the checkers' evaluations
-through the same library.  2026-12-15.  All six corpora, 289 problems;
-`tests/corpus.sh` keeps these counts as floors: 267 with steps, 1 285 proved
+through the same library.  2026-12-18.  All six corpora, 299 problems;
+`tests/corpus.sh` keeps these counts as floors: 277 with steps, 1302 proved
 identity clauses, 155 unproved and none wrong (failed), no chain problem.
 
 The expansion since 2026-12-11 adds the guide-examples definitions and the
 rest of the selected AM II topics (composite and implicit functions, curves
 and line integrals, multiple integrals and a surface area), the AM I
 Mac Laurin series and limits by series, eight decimal-literal cases, the
-algebra 2 chains and six refused ODE exercises.
+algebra 2 chains, the number-theory chains (`gcd`, `lcm`, `irem`, `iquo`),
+the rational-simplification chains (`normal`, `simplify`) and six refused ODE
+exercises.
 
 | tag | problems | with steps | no steps | median steps | median ms |
 |---|---|---|---|---|---|
-| complete-square | 2 | 2 | 0 | 5.5 | 1 |
+| complete-square | 2 | 2 | 0 | 5.5 | 1.5 |
 | complex-arith | 6 | 6 | 0 | 1.5 | 1 |
 | complex-zeros | 6 | 6 | 0 | 10 | 2 |
-| decimal | 8 | 8 | 0 | 3.5 | 1.5 |
+| decimal | 8 | 8 | 0 | 3.5 | 2 |
 | degree | 2 | 2 | 0 | 2 | 1 |
 | derivative | 53 | 53 | 0 | 5 | 1 |
 | division | 4 | 4 | 0 | 8 | 1 |
-| factor | 14 | 13 | 1 | 4 | 1 |
+| factor | 14 | 13 | 1 | 4 | 2 |
+| gcd | 2 | 2 | 0 | 2.5 | 1 |
 | gradient | 2 | 0 | 2 | — | — |
 | implicit | 6 | 6 | 0 | 6 | 1 |
 | implicitdiff | 1 | 1 | 0 | 5 | 1 |
-| integral | 100 | 96 | 4 | 6 | 3 |
-| limit | 26 | 25 | 1 | 2 | 1 |
+| integral | 100 | 96 | 4 | 6 | 3.5 |
+| iquo | 1 | 1 | 0 | 2 | 1 |
+| irem | 1 | 1 | 0 | 2 | 1 |
+| lcm | 2 | 2 | 0 | 2 | 1 |
+| limit | 26 | 25 | 1 | 2 | 2 |
+| normal | 2 | 2 | 0 | 1 | 1 |
 | ode | 6 | 0 | 6 | — | — |
 | poly-from-zeros | 4 | 4 | 0 | 5.5 | 2 |
 | series | 19 | 19 | 0 | 5 | 2 |
-| solve | 12 | 8 | 4 | 4 | 1 |
-| sum | 12 | 12 | 0 | 4.5 | 2.5 |
+| simplify | 2 | 2 | 0 | 1 | 1.5 |
+| solve | 12 | 8 | 4 | 4 | 2 |
+| sum | 12 | 12 | 0 | 4.5 | 3 |
 | units | 4 | 0 | 4 | — | — |
 | vertex | 2 | 2 | 0 | 11 | 1 |
-| **all** | **289** | **267** | **22** | | |
+| **all** | **299** | **277** | **22** | | |
 
 By corpus: core 56 of 62, guide 126 of 127, guide2 52 of 54, known 2 of 11,
-units 0 of 4, algebra2 31 of 31.
+units 0 of 4, algebra2 41 of 41.
 
-- **Lines** (`check.py`): 1 285 proved, 155 unproved, 0 failed, 495 skipped
+- **Lines** (`check.py`): 1302 proved, 155 unproved, 0 failed, 495 skipped
   (definitions, conditions, substitutions, equations, `±`, series).  The
   unproved are substitutions (`integrate(f,x)=integrate(g,u)`, true only
   with `u` and `du`), equation steps (`2*x=8`), a formula with `abs(a)`, a
@@ -56,7 +64,7 @@ units 0 of 4, algebra2 31 of 31.
 - **Decimals** (`core.txt`, tag `decimal`): `diff`, indefinite and definite
   `integrate`, `limit`, `series`, `solve` and a real `0.5` denominator all
   get steps, with every decimal read as its exact fraction.
-- **Known refusals** (`known.txt`): the three cubics and the quintic get no
+- **Known refusals** (`known.txt`): the two cubics and the quintic get no
   steps; the six ODE `dsolve` exercises (AM II guide Práctica 12 and
   `guide-examples.mpaper`) are refused because the step engine has no
   `dsolve` rules, with the paper's `OdeSolve` doing them; `implicitdiff` and
@@ -107,23 +115,23 @@ the engine (`Units` normalization), not something to expect from this build.
 
 ## The AM I guide
 
-`corpus/guide.txt` is 113 exercises from the two Análisis Matemático I guides
+`corpus/guide.txt` is 127 exercises from the two Análisis Matemático I guides
 (Práctica 2: limits; 4: derivatives; 5: antiderivatives; 8: sequences and
 series), hand-transcribed to GiAC syntax. The PDF's fraction layout is not
 copied.
 
-| tag | problems | with steps | no steps | median steps |
-|---|---|---|---|---|
-| derivative | 22 | 22 | 0 | 5 |
-| integral | 60 | 60 | 0 | 5 |
-| limit | 16 | 16 | 0 | 2 |
-| sum | 8 | 8 | 0 | 5.5 |
-| series | 3 | 3 | 0 | 2 |
-| solve | 2 | 2 | 0 | 5.5 |
-| factor | 2 | 2 | 0 | 5 |
-| **guide** | **113** | **113 (100 %)** | **0** | |
+| tag | problems | with steps | no steps | median steps | median ms |
+|---|---|---|---|---|---|
+| derivative | 22 | 22 | 0 | 5 | 1 |
+| factor | 2 | 2 | 0 | 6 | 2 |
+| integral | 60 | 60 | 0 | 5 | 3 |
+| limit | 18 | 17 | 1 | 2 | 2 |
+| series | 15 | 15 | 0 | 5 | 2 |
+| solve | 2 | 2 | 0 | 5.5 | 2 |
+| sum | 8 | 8 | 0 | 5.5 | 4 |
+| **guide** | **127** | **126** | **1** | | |
 
-Line check: **482 clauses proved, 0 failed**, 51 unproved, 157 skipped. Chain
+Line check: **524 clauses proved, 0 failed**, 48 unproved, 216 skipped. Chain
 check: **0 problems**.
 
 The PDF's fraction layout hid the most interesting items: a cube root read as
@@ -133,32 +141,32 @@ handling the conjugate, the cube root, the variable-exponent limits (one of
 which has no two-sided limit: 0 from the left, +∞ from the right), the trig
 powers, the improper integrals and the integral/ratio/alternating tests.
 
-The guide is the first corpus where every problem has a chain. Its 60
-antiderivatives are all elementary; the core corpus' refusals are the
-non-elementary integrals (erf, elliptic, Si) the guide does not ask for.
+All but one limit have a chain. Its 60 antiderivatives are all elementary; the
+core corpus' refusals are the non-elementary integrals (erf, elliptic, Si) the
+guide does not ask for.
 
 ## The AM II guide
 
-`corpus/guide2.txt` is 20 exercises from the Análisis Matemático II guide
+`corpus/guide2.txt` is 54 exercises from the Análisis Matemático II guide
 (Práctica 4: partial derivatives; 5: gradient; 6: implicit differentiation;
-9: multiple integrals). All 20 get steps; the iterated integrals take 15 steps
-at the median.
+9: multiple integrals).
 
 | tag | problems | with steps | no steps |
 |---|---|---|---|
-| derivative | 12 | 12 | 0 |
-| gradient | 2 | 2 | 0 |
-| implicit | 1 | 1 | 0 |
-| integral | 5 | 5 | 0 |
-| **guide2** | **20** | **20** | **0** |
+| derivative | 20 | 20 | 0 |
+| gradient | 2 | 0 | 2 |
+| implicit | 6 | 6 | 0 |
+| integral | 26 | 26 | 0 |
+| **guide2** | **54** | **52** | **2** |
 
-Line check: **130 clauses proved, 0 failed**, 11 unproved, 10 skipped. Chain
+Line check: **424 clauses proved, 0 failed**, 61 unproved, 64 skipped. Chain
 check: **0 problems**.
 
 What is supported: first, second and mixed partial derivatives; the chain rule
-in several variables; `grad` (one line, component by component); implicit
-differentiation; and iterated multiple integrals with variable bounds, where
-the engine works the inner integral and then the outer one.
+in several variables; implicit differentiation; and iterated multiple integrals
+with variable bounds, where the engine works the inner integral and then the
+outer one.  The two gradient exercises are refused: this build has no `grad`
+step chain.
 
 Out of the step engine's scope, not gaps: a line or surface integral, and
 Green/Gauss/Stokes, are set up by the paper (the parameterization, the region)
@@ -276,7 +284,7 @@ equation step, a limit value). `results/` is ignored; the goldens in
 3. Assumptions: `a ≠ 0`, `a > 0` are not stated, which is why
    `integrate(1/(a^2+x^2),x)` shows `atan(x/|a|)` and answers `atan(x/a)`.
    The application now refuses a chain whose parameters sit where the engine
-   may assume something (`StepSource.conditions`): 5 of these 187 corpus
+   may assume something (`StepSource.conditions`): 5 of these corpus
    problems, all of them the real class (this one, `atan(x/a)`,
    `atan(y/x)`, a quotient with parameters, `sum(x^n, n, 0, ∞)`).  Stating or
    passing the assumption is still the paper's work.
@@ -285,6 +293,6 @@ equation step, a limit value). `results/` is ignored; the goldens in
    layout made ambiguous are still hand-corrected.
 5. The dialogs run the same chain checks as `chains.py` through `Giac.Eval`
    (`StepSource.verify`), plus the numeric part of `check.py`
-   (`StepSource.wrongLine`): over the corpus, 1 046 lines evaluated, the same
+   (`StepSource.wrongLine`): over the earlier corpus, 1 046 lines evaluated, the same
    two problems and no false line.  A decimal literal used to kill the host
    build; the plugin writes it as an exact fraction first.
