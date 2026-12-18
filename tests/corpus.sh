@@ -22,10 +22,10 @@ trap 'rm -rf "$OUT"' EXIT
 
 # the floors (2026-12-18, giac-flow over GeoGebra's Giac 4a4fd40, and
 # the algebra 2 and number-theory chains of FlowCE PR #7)
-PROBLEMS=434
-WITH_STEPS=412
-LINES_PROVED=1556
-RULES_USED=329
+PROBLEMS=472
+WITH_STEPS=450
+LINES_PROVED=1611
+RULES_USED=360
 
 passed=0
 failed=0

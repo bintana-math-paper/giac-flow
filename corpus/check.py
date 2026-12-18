@@ -6,7 +6,10 @@ Every `A=B` clause in a step is evaluated through the library
 an identity.  Lines that
 are definitions (`u=...`), solutions (`x=...`), conditions (`x<1`), roots with
 `±`, series with `...` or units (`_m`) are skipped, not failed.  A line the
-evaluator cannot reduce is *unproved*, not wrong.
+evaluator cannot reduce is *unproved*, not wrong.  Steps of a `solve`/`csolve`
+chain are equations, not identities: the numeric probe would test them at
+arbitrary values of the unknown, so it is not applied there and those lines
+stay unproved when `normal`/`simplify` cannot reduce them.
 
     python3 corpus/check.py corpus/results/core/steps.jsonl
 
@@ -239,10 +242,11 @@ def probe_false(lhs, rhs, evaluate, seed_text=""):
     return False
 
 
-def check_clause(lhs, rhs, binary, cache):
+def check_clause(lhs, rhs, binary, cache, probe=True):
     expr = f"({lhs})-({rhs})"
-    if expr in cache:
-        return cache[expr]
+    key = (expr, probe)
+    if key in cache:
+        return cache[key]
     value = result_of(f"normal({expr})", binary)
     status = "pass" if zero(value) else "unproved"
     if status != "pass":
@@ -251,11 +255,11 @@ def check_clause(lhs, rhs, binary, cache):
             status, value = "pass", value2
         else:
             value = value or value2
-    if status != "pass" and probe_false(
+    if probe and status != "pass" and probe_false(
             lhs, rhs, lambda text, env: eval_probe(text, env, binary)):
         status = "failed"
         value = "differs at a random sample (" + str(value or "unproved") + ")"
-    cache[expr] = (status, value)
+    cache[key] = (status, value)
     return status, value
 
 
@@ -268,6 +272,7 @@ def check_file(path, binary, verbose):
     for record in records:
         if not record.get("ok"):
             continue
+        equation_record = top_call(record.get("expr") or "")[0] in ("solve", "csolve")
         for step in record["steps"]:
             math = step["math"]
             if any(s in math for s in SKIP):
@@ -283,7 +288,8 @@ def check_file(path, binary, verbose):
                     if not a or not b or BARE.match(a):
                         counts["skipped"] += 1
                         continue
-                    status, value = check_clause(a, b, binary, cache)
+                    status, value = check_clause(a, b, binary, cache,
+                                                  not equation_record)
                     counts[status] += 1
                     if status != "pass":
                         bad.append((record["expr"], step.get("title"), clause, status, value))

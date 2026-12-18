@@ -91,8 +91,8 @@ problems with no steps.  `results/` is ignored by git; a measured report is
 ## Status
 
 On giac-flow (`RESULTS.md`, including `vectors.txt`, `algebra.txt` and
-`analysis.txt`): 412 of 434 problems get steps; the line checker proves 1556 identity clauses,
-leaves 370 unproved and finds none wrong; the chain checker
+`analysis.txt`): 450 of 472 problems get steps; the line checker proves 1611 identity clauses,
+leaves 442 unproved and finds none wrong; the chain checker
 finds no problem.  The refusals are honest (non-elementary integrals,
 `e^x=x`, a three-variable factorisation, units, the six ODE `dsolve`
 exercises the paper solves in `OdeSolve`), apart from the gaps: the two `grad`

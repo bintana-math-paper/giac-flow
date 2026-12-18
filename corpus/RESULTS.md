@@ -4,9 +4,9 @@
 
 Engine: giac-flow, FlowCE's step engine ported to GeoGebra's desktop Giac,
 through the C API (`build/giac-flow-steps`); the checkers' evaluations
-through the same library.  2026-12-18.  All nine corpora, 434 problems;
-`tests/corpus.sh` keeps these counts as floors: 412 with steps, 1556 proved
-identity clauses, 370 unproved, 0 failed, 973 skipped, no chain problem.
+through the same library.  2026-12-18.  All nine corpora, 472 problems;
+`tests/corpus.sh` keeps these counts as floors: 450 with steps, 1611 proved
+identity clauses, 442 unproved, 0 failed, 1141 skipped, no chain problem.
 
 The expansion since 2026-12-11 adds the guide-examples definitions and the
 rest of the selected AM II topics (composite and implicit functions, curves
@@ -16,68 +16,70 @@ algebra 2 chains, the number-theory chains (`gcd`, `lcm`, `irem`, `iquo`),
 the rational-simplification chains (`normal`, `simplify`), six refused ODE
 exercises, and the `vectors`, `algebra` and `analysis` corpora for vector and
 curve rules, partial fractions, systems, inequalities, absolute values,
-exponential/log/trig equations, repeated roots, series tests and integral
-applications.
+rational/exponential/log/trig equations, repeated roots, series tests and
+integral applications.
 
 | tag | problems | with steps | no steps | median steps | median ms |
 |---|---|---|---|---|---|
-| absolute | 9 | 9 | 0 | 2 | 1 |
-| application | 3 | 3 | 0 | 6 | 13 |
+| absolute | 9 | 9 | 0 | 2 | 2 |
+| application | 3 | 3 | 0 | 6 | 12 |
 | complete-square | 3 | 3 | 0 | 5 | 1 |
 | complex-arith | 13 | 13 | 0 | 1 | 1 |
 | complex-zeros | 10 | 10 | 0 | 10.0 | 2.0 |
-| curve | 17 | 17 | 0 | 4 | 1 |
+| curve | 20 | 20 | 0 | 4.5 | 1.0 |
 | decimal | 8 | 8 | 0 | 3.5 | 1.0 |
 | degree | 2 | 2 | 0 | 2.0 | 1.0 |
 | derivative | 55 | 55 | 0 | 5 | 1 |
 | division | 4 | 4 | 0 | 8.0 | 1.0 |
-| exponential | 4 | 4 | 0 | 5.0 | 2.0 |
-| factor | 20 | 19 | 1 | 4 | 2 |
+| exponential | 6 | 6 | 0 | 7.5 | 2.5 |
+| factor | 20 | 19 | 1 | 4 | 1 |
 | gcd | 2 | 2 | 0 | 2.5 | 1.0 |
 | gradient | 2 | 0 | 2 | 0 | 0 |
 | implicit | 6 | 6 | 0 | 6.0 | 1.0 |
 | implicitdiff | 1 | 1 | 0 | 5 | 1 |
-| inequality | 10 | 10 | 0 | 7.0 | 2.0 |
+| inequality | 10 | 10 | 0 | 7.0 | 2.5 |
 | integral | 107 | 103 | 4 | 6 | 3 |
 | iquo | 1 | 1 | 0 | 2 | 1 |
 | irem | 1 | 1 | 0 | 2 | 1 |
 | lcm | 2 | 2 | 0 | 2.0 | 1.0 |
-| limit | 35 | 34 | 1 | 2.0 | 1.5 |
-| logarithm | 4 | 4 | 0 | 4.5 | 1.5 |
+| limit | 40 | 39 | 1 | 2 | 1 |
+| logarithm | 6 | 6 | 0 | 5.0 | 1.5 |
 | normal | 2 | 2 | 0 | 1.0 | 1.0 |
 | ode | 6 | 0 | 6 | 0 | 0 |
-| partialfraction | 4 | 4 | 0 | 6.0 | 1.5 |
+| partialfraction | 4 | 4 | 0 | 6.0 | 2.0 |
 | poly-from-zeros | 6 | 6 | 0 | 7.0 | 1.5 |
-| series | 19 | 19 | 0 | 5 | 1 |
+| rational | 4 | 4 | 0 | 10.0 | 2.0 |
+| series | 29 | 29 | 0 | 5 | 2 |
 | simplify | 2 | 2 | 0 | 1.0 | 1.0 |
 | solve | 12 | 8 | 4 | 4.0 | 1.0 |
-| sum | 23 | 23 | 0 | 5 | 3 |
-| system | 7 | 7 | 0 | 6 | 1 |
-| trig | 12 | 12 | 0 | 4.0 | 3.5 |
+| sum | 32 | 32 | 0 | 5.0 | 3.0 |
+| system | 7 | 7 | 0 | 6 | 2 |
+| trig | 15 | 15 | 0 | 4 | 3 |
 | units | 4 | 0 | 4 | 0 | 0 |
 | vector | 12 | 12 | 0 | 4.0 | 1.0 |
 | vertex | 6 | 6 | 0 | 12.0 | 1.0 |
-| **all** | **434** | **412** | **22** | | |
+| **all** | **472** | **450** | **22** | | |
 
 By corpus: core 56 of 62, guide 126 of 127, guide2 52 of 54, known 2 of 11,
-units 0 of 4, algebra2 41 of 41, vectors 29 of 29, algebra 74 of 74,
-analysis 32 of 32.
+units 0 of 4, algebra2 41 of 41, vectors 32 of 32, algebra 85 of 85,
+analysis 56 of 56.
 
-- **Lines** (`check.py`): 1556 proved, 370 unproved, 0 failed, 973 skipped
+- **Lines** (`check.py`): 1611 proved, 442 unproved, 0 failed, 1141 skipped
   (definitions, conditions, substitutions, equations, `±`, series and the
   display-text lines of vectors and curves).  The unproved are substitutions
   (`integrate(f,x)=integrate(g,u)`, true only with `u` and `du`), equation
-  steps (`2*x=8`), a formula with `abs(a)`, a trigonometric substitution's
-  triangle, antiderivatives differing by a constant and vector/curve display
-  identities; none is wrong.  A deterministic rational probe compares an
-  unproved identity with the same free names on both sides at a few points,
-  differentiating a top-level indefinite integral, and skips samples that
-  are undefined, non-real or near a pole; a real difference is `failed` and
-  makes `check.py` exit nonzero.
+  steps (`2*x=8`, where `solve`/`csolve` chains are not probed as identities),
+  a formula with `abs(a)`, a trigonometric substitution's triangle,
+  antiderivatives differing by a constant and vector/curve display identities;
+  none is wrong.  A deterministic rational probe compares an unproved identity
+  with the same free names on both sides at a few points, differentiating a
+  top-level indefinite integral, and skips samples that are undefined, non-real
+  or near a pole; a real difference is `failed` and makes `check.py` exit
+  nonzero.
 - **Chains** (`chains.py`): no problem.  Decimal literals in series inputs
   normalize to their exact fractions so the chain's first line is found.
-- **Rules** (`rules.py`, from `steps.py run --rules`): 329 of the engine's 481
-  stable rule ids are used, in 2533 steps across 412 problems; the 152 unused
+- **Rules** (`rules.py`, from `steps.py run --rules`): 360 of the engine's 481
+  stable rule ids are used, in 2779 steps across 450 problems; the 121 unused
   ids are listed in `RULE_COVERAGE.md`.  Each `steps` step now carries its
   stable `rule` id, and alternate methods carry a stable `method_id`.
 - **Decimals** (`core.txt`, tag `decimal`): `diff`, indefinite and definite
