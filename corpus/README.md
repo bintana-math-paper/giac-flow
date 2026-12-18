@@ -70,18 +70,22 @@ and the algebra 2 tags (`complex-zeros`, `division`, `vertex`, …).
 
 ```sh
 tests/corpus.sh                                  # all of it, as a check
-python3 corpus/steps.py run corpus/corpus/core.txt
+python3 corpus/steps.py run corpus/corpus/core.txt --rules
 python3 corpus/steps.py report corpus/results/core/steps.jsonl
 python3 corpus/check.py corpus/results/core/steps.jsonl
 python3 corpus/chains.py corpus/results/core/steps.jsonl
+python3 corpus/rules.py corpus/results/*/steps.jsonl
 (cd corpus && python3 -m unittest test_parse test_check test_chains)
 tests/docs.sh                                   # docs quote the floors
 ```
 
 `run` writes `results/<name>/raw/*.txt` (the engine's output, untouched) and
-`results/<name>/steps.jsonl`; `report` prints coverage by tag: how many problems
-have steps, the median number of steps and the median time, and the problems
-with no steps.  `results/` is ignored by git; a measured report is
+`results/<name>/steps.jsonl`; `--rules` asks `giac-flow-steps` to print each
+step's stable rule id, which `rules.py` compares with the engine's `R_*` enum
+to report used and unused rules (`RULE_COVERAGE.md` is the current snapshot).
+`report` prints coverage by tag: how many
+problems have steps, the median number of steps and the median time, and the
+problems with no steps.  `results/` is ignored by git; a measured report is
 `RESULTS.md` next to this file.  The parser and checker tests need no engine.
 
 ## Status

@@ -38,7 +38,7 @@ else
 fi
 
 for c in core guide guide2 known units algebra2; do
-    python3 "$CORPUS/steps.py" run "$CORPUS/corpus/$c.txt" --out "$OUT/$c" > "$OUT/run-$c.log" 2>&1 ||
+    python3 "$CORPUS/steps.py" run "$CORPUS/corpus/$c.txt" --out "$OUT/$c" --rules > "$OUT/run-$c.log" 2>&1 ||
         fail "run $c: $(tail -n 3 "$OUT/run-$c.log" | tr '\n' ' ')"
 done
 counts=$(python3 -I - "$OUT" <<'PY'
@@ -79,6 +79,12 @@ if python3 "$CORPUS/chains.py" "$OUT"/*/steps.jsonl > "$OUT/chains.log" 2>&1; th
     ok "chains: $(tail -n 1 "$OUT/chains.log")"
 else
     fail "chains: $(grep -vE '^$' "$OUT/chains.log" | head -n 8 | tr '\n' ' ' | cut -c1-600)"
+fi
+
+if python3 "$CORPUS/rules.py" "$OUT"/*/steps.jsonl > "$OUT/rules.log" 2>&1; then
+    ok "rules: $(head -n 1 "$OUT/rules.log")"
+else
+    fail "rules: $(tail -n 3 "$OUT/rules.log" | tr '\n' ' ' | cut -c1-400)"
 fi
 
 # the former wrong chains: a polynomial with a real root and no factor over Q

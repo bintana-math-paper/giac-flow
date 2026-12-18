@@ -59,22 +59,27 @@
  *
  * A warning code is added, never renamed (src/api/warnings.h maps Giac's
  * messages to them).  eval adds "answer" and "latex"; steps adds "answer",
- * "steps" ([{title, formula, math, table, depth}]), "methods" and "method";
- * "table" is null or {"rows": [[{"text", "new"}, ...], ...]} for a step drawn
- * as a grid; analyze adds "lines" ([{kind, sep, separator, text, math, items}],
- * see src/steps/analyze.h), where items is [{"type": "text" or "math",
- * "value"}] split at newlines and free of the old control markers.  "expr"
- * is Giac syntax.
+ * "steps" ([{title, rule, formula, math, table, depth}]), "methods", "method"
+ * and "method_id"; "rule" is the stable lowercase identifier of the R_* rule
+ * enum (for example "parts"), "method_id" is the stable identifier of the
+ * method taken ("quadratic-formula", "completing-the-square", "long-division",
+ * "synthetic-division" or "factor-and-cancel"), and "table" is null or
+ * {"rows": [[{"text", "new"}, ...], ...]} for a step drawn as a grid; analyze
+ * adds "lines" ([{kind, sep, separator, text, math, items}], see
+ * src/steps/analyze.h), where items is [{"type": "text" or "math", "value"}]
+ * split at newlines and free of the old control markers.  "expr" is Giac
+ * syntax.
  *
  * Only mathematics: an expression is parsed, then every function in it must
  * be on the library's list (giac-flow.cc), or the request is refused before
  * anything is evaluated.  Giac's file and system commands (read, write,
  * system...) are not on it, nor those that parse a string at run time.
  *
- * Calls are serialized across the process: Giac's interruption flags and
- * the step engine's state are global.  Each session keeps its own Giac
- * context (definitions do not leak between sessions; assignments are not on
- * the list anyway).  gf_interrupt may be called from any thread.
+ * Calls are serialized across the process: the step engine's state is
+ * global.  Each session keeps its own Giac context (definitions do not leak
+ * between sessions; assignments are not on the list anyway).  Timeouts and
+ * gf_interrupt raise Giac's interruption flags atomically, one timer thread
+ * serves every call, and gf_interrupt may be called from any thread.
  *
  * A call writes and reads decimals with a point, in the C locale on the
  * calling thread, and leaves the host's locale as it found it.

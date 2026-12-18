@@ -170,6 +170,7 @@ int main()
     r = call(s, {{"op", "steps"}, {"expr", "integrate(x*sin(x),x)"}});
     check(r["ok"] == true && r["steps"].size() >= 3 &&
               r["steps"][0]["title"] == "Integration by parts" &&
+              r["steps"][0]["rule"] == "parts" &&
               has(r, "answer", "sin(x)"),
           "steps: integration by parts", r);
     r = call(s, {{"op", "steps"}, {"expr", "factor(x^10-1)"}});
@@ -177,6 +178,15 @@ int main()
     r = call(s, {{"op", "steps"}, {"expr", "factor(25*x^4-49)"}});
     check(r["ok"] == true && has(r, "answer", "(5*x^2-7)") && !has(r, "answer", "sqrt"),
           "steps: factor's answer is over the integers, as its chain", r);
+    r = call(s, {{"op", "steps"}, {"expr", "solve(x^2-5*x+6=0,x)"}});
+    check(r["ok"] == true && r["methods"] == 2 &&
+              r["method"] == "quadratic formula" &&
+              r["method_id"] == "quadratic-formula",
+          "steps: method has a stable id", r);
+    r = call(s, {{"op", "steps"}, {"expr", "solve(x^2-5*x+6=0,x)"}, {"method", 1}});
+    check(r["ok"] == true && r["method"] == "completing the square" &&
+              r["method_id"] == "completing-the-square",
+          "steps: the alternate method has its id", r);
     r = call(s, {{"op", "eval"}, {"expr", "factor(x^10-1)"}});
     check(has(r, "answer", "sqrt(5)"), "steps: withsqrt is back after a factor", r);
     r = call(s, {{"op", "steps"}, {"expr", "limit((1+1/x)^x,x,+infinity)"}});
@@ -213,6 +223,8 @@ int main()
             structured_table = true;
     }
     check(r["ok"] == true && r["steps"].size() > 1 &&
+              r["method"] == "synthetic division" &&
+              r["method_id"] == "synthetic-division" &&
               r["steps"][0]["table"].is_null() && structured_table && any_fresh,
           "steps: a synthetic-division table is exposed as rows", r);
 

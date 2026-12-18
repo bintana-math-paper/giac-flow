@@ -5,7 +5,7 @@ The engine is a binary that prints FlowCE's host format (`-S`): the build's
 `giac-flow-steps` beside this directory, $STEPS_BIN, or FlowCE's `hostgiac`.
 See README.md.
 
-    python3 corpus/steps.py run corpus/corpus/core.txt
+    python3 corpus/steps.py run corpus/corpus/core.txt [--rules]
     python3 corpus/steps.py report corpus/results/core/steps.jsonl
 """
 
@@ -31,7 +31,7 @@ ANSWER = "FlowCE answer:"
 def parse_output(text):
     """One `-S` output -> the step contract (README.md)."""
     out = {"input": None, "ok": False, "steps": [], "answer": None,
-           "method": None, "noise": [], "ms": 0}
+           "method": None, "noise": [], "ms": 0, "rules": []}
     lines = text.splitlines()
     for i, line in enumerate(lines):
         m = HEADER.match(line)
@@ -52,6 +52,12 @@ def parse_output(text):
             break
         if s.startswith("method "):
             out["method"] = s
+            continue
+        if s.startswith("@rule "):
+            rule = s[len("@rule "):].strip()
+            out["rules"].append(rule)
+            if out["steps"]:
+                out["steps"][-1]["rule"] = rule
             continue
         indent = len(line) - len(line.lstrip(" "))
         depth = max(0, (indent - 2) // 4)
@@ -80,10 +86,15 @@ def read_corpus(path):
         yield number, tag.strip(), expr.strip()
 
 
-def run_one(binary, expr, timeout):
+def run_one(binary, expr, timeout, show_rules=False):
+    env = None
+    if show_rules:
+        env = os.environ.copy()
+        env["STEPS_RULES"] = "1"
     try:
         p = subprocess.run([binary, "-S", "-e", expr], capture_output=True,
-                           text=True, timeout=timeout, start_new_session=True)
+                           text=True, timeout=timeout, start_new_session=True,
+                           env=env)
         return "ok", p.stdout + p.stderr
     except subprocess.TimeoutExpired as e:
         if e.child is not None:
@@ -108,7 +119,7 @@ def command_run(args):
     raw.mkdir(parents=True, exist_ok=True)
     records = []
     for number, tag, expr in read_corpus(corpus):
-        status, text = run_one(binary, expr, args.timeout)
+        status, text = run_one(binary, expr, args.timeout, args.rules)
         (raw / f"{number:03d}.txt").write_text(text, encoding="utf-8")
         record = {"tag": tag, "expr": expr, "status": status, **parse_output(text)}
         record["status"] = status
@@ -171,6 +182,8 @@ def main():
     run.add_argument("--bin", help="the engine (default: $STEPS_BIN, or build/giac-flow-steps)")
     run.add_argument("--out", help="output directory (default: corpus/results/<name>)")
     run.add_argument("--timeout", type=int, default=60)
+    run.add_argument("--rules", action="store_true",
+                     help="ask giac-flow-steps to emit each step's rule id")
     run.set_defaults(func=command_run)
     report = sub.add_parser("report", help="coverage table from one or more steps.jsonl")
     report.add_argument("jsonl", nargs="+")

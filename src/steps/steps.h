@@ -14,8 +14,10 @@ struct step_t { unsigned short rule; unsigned char depth, rel; giac::gen a, b, c
 // expression containing them. false: none (the chain could not be explained, or did not check).
 bool steps_of(const giac::gen & input, std::vector<step_t> & out, const giac::context * contextptr);
 
-// The rule's title ("" for a step that continues the one above) and the formula it applies
-// (0 for none); the step's math line (its rule's template filled with its parts).
+// The rule's title ("" for a step that continues the one above), stable identifier
+// (lowercase of its R_* enum name) and the formula it applies (0 for none); the
+// step's math line (its rule's template filled with its parts).
+const char * steps_rule_id(const step_t & s);
 const char * steps_title(const step_t & s);
 const char * steps_formula(const step_t & s);
 giac::gen steps_math(const step_t & s, const giac::context * contextptr);
@@ -33,6 +35,7 @@ bool steps_answer(const std::vector<step_t> & v, giac::gen & r);
 // factor and cancel): steps_of takes method steps_method (0: the usual one, counted modulo theirs)
 // and sets steps_methods (their number, 0 or 1: one way) and steps_method_name (the one taken)
 extern int steps_method, steps_methods;
+extern const char * steps_method_id; // stable identifier of the method taken
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
 extern const int steps_m3_rule0, steps_m3_noalign; // (the vectors' rules: from this one on; a line not aligned)
 #endif

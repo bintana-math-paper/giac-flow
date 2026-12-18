@@ -643,6 +643,7 @@ static const rule_t RULES[]={
 #endif
 };
 static_assert(sizeof(RULES)/sizeof(RULES[0])==R_NRULES,"RULES[] and the R_* enum must stay aligned");
+static_assert(sizeof(st_rule_ids)/sizeof(st_rule_ids[0])==R_NRULES,"st_rule_ids[] and the R_* enum must stay aligned");
 // (DeltaCE) an inequality's relation: 0 an equation, 1 <, 2 <=, 3 >, 4 >=
 static const unary_function_ptr * relop(int r){ return r==1?at_inferieur_strict:r==2?at_inferieur_egal:r==3?at_superieur_strict:r==4?at_superieur_egal:at_equal; }
 static int rel_of(const gen & e){ for (int r=1;r<=4;++r) if (e.is_symb_of_sommet(relop(r))) return r; return 0; }
@@ -651,6 +652,7 @@ static const char * const RELT[5]={"=","<","<=",">",">="};
 
 // (port30) the vertex-transform words are rules of their own (R_VTA..R_VTDEG, 16-bit rule numbers); the
 // Fundamental Theorem's title shows the degree, b (complex-zeros): its packed text unpacked, then the digits put in
+const char * steps_rule_id(const step_t & s){ return s.rule<R_NRULES?st_rule_ids[s.rule]:""; }
 const char * steps_title(const step_t & s){
   static char t[ST_MAX+1];
   st_unpack(RULES[s.rule].title,t); // (till the next call: the steps page copies it)
@@ -665,6 +667,7 @@ const char * steps_title(const step_t & s){
 }
 int steps_method,steps_methods; // (DeltaCE, steps.h)
 const char * steps_method_name="";
+const char * steps_method_id="";
 bool steps_answer(const std::vector<step_t> & v,gen & r){ // (DeltaCE)
   if (v.empty() || v.back().rule!=R_DANS) return false;
   r=v.back().a;
@@ -4758,6 +4761,7 @@ static NOINL bool eq_quadratic(const gen & L,const gen & R){
     if (!is_zero(co(p,1))){
       steps_methods=2;
       steps_method_name=steps_method%2?"completing the square":"quadratic formula";
+      steps_method_id=steps_method%2?"completing-the-square":"quadratic-formula";
       if (steps_method%2) return cs_solve(p);
     }
   }
@@ -6513,9 +6517,11 @@ static NOINL bool div_of(const gen & e0,bool plain){
     if (dn>=dd) m[k++]=0;
   }
   if (!k) return false;
+  static const char * const ids[]={"long-division","synthetic-division","factor-and-cancel"};
   steps_methods=k;
   const int mm=m[steps_method%k];
   steps_method_name=names[mm];
+  steps_method_id=ids[mm];
   return mm==2?cancel_steps(n,d):mm==1?synth_steps(n,d,plain):long_steps(n,d,plain);
 }
 static NOINL bool long_steps(const gen & n,const gen & d,bool plain){
@@ -6680,6 +6686,7 @@ static NOINL bool qr_steps(const gen & input){
   const bool sy=dd==1 && dn<12,s2=sy && steps_method%2; // (synthetic-division: by x - c, the second method)
   steps_methods=sy?2:1;
   steps_method_name=s2?"synthetic division":"long division";
+  steps_method_id=s2?"synthetic-division":"long-division";
   return s2?synth_steps(n,d,false):long_steps(n,d,false);
 }
 // p factored, its factoring steps a part below (none when it does not factor: x-3)
@@ -8109,7 +8116,7 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
   if (!in0) in0=new gen;
   gen x(identificateur("x"));
   ctx_=contextptr; out_=&out; depth_=0; nsub_=0; var_=&x; in_=in0; gen la_home=plus_inf; la_=&la_home; ldir_=0; // (no limit point left from a call before: la_ pointed at a gone local)
-  steps_methods=0; steps_method_name=""; rel_=0;
+  steps_methods=0; steps_method_name=""; steps_method_id=""; rel_=0;
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   if (m3_steps(input)){ *in0=input; return !out.empty(); } // (vectors: u x v, proj_v u, |u|, u+3v)
 #endif

@@ -175,6 +175,22 @@ def scan_literals(source, macro):
     return texts
 
 
+def rule_ids_from_source(source):
+    """The stable rule identifiers, in R_* enum order, without their R_."""
+    match = re.search(r"enum\s*\{(.*?)\bR_NRULES\s*\};", source, re.S)
+    if not match:
+        fail("no R_* rule enum found")
+    block = re.sub(r"/\*.*?\*/", "", match.group(1), flags=re.S)
+    block = re.sub(r"//[^\n]*", "", block)
+    names = re.findall(r"\bR_[A-Z0-9_]+\b", block)
+    ids = [name[2:].lower() for name in names]
+    if len(ids) != len(set(ids)):
+        fail("duplicate rule identifiers in the R_* enum")
+    if not ids:
+        fail("the R_* enum is empty")
+    return ids
+
+
 def fnv1a(text):
     h = 2166136261
     for byte in text:
@@ -204,6 +220,7 @@ def generate(source_path, output_path, macro, prefix):
         fail("too many texts for unsigned short offsets")
     if max(len(text) for text in texts) > 255:
         fail("a text is longer than 255 bytes")
+    rule_ids = rule_ids_from_source(source)
     keys = [fnv1a(text) for text in texts]
     offsets = []
     data = bytearray()
@@ -232,6 +249,14 @@ def generate(source_path, output_path, macro, prefix):
     header.append("static const unsigned char st_pair[1][2] = {{0,0}};")
     header.append("static const char st_text[] =")
     header.append(octal_lines(bytes(data)))
+    header.append("// stable rule identifiers, one per R_* enum entry in steps.cc")
+    header.append("#define RULE_N %d" % len(rule_ids))
+    header.append("static const char * const st_rule_ids[RULE_N] = {")
+    for start in range(0, len(rule_ids), 8):
+        chunk = rule_ids[start:start + 8]
+        suffix = "," if start + 8 < len(rule_ids) else ""
+        header.append("  " + ",".join('"%s"' % rule for rule in chunk) + suffix)
+    header.append("};")
     header.append("// each text's FNV-1a hash (32 bits) and where its packed text starts")
     header.append("static constexpr unsigned long st_keys[ST_N] = {%s};"
                   % ",".join("%dul" % key for key in keys))

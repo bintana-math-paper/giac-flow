@@ -55,6 +55,15 @@ class ParseGolden(unittest.TestCase):
         self.assertEqual(r["steps"], [])
         self.assertTrue(r["answer"].startswith("integrate("))
 
+    def test_rule_lines(self):
+        r = parse_output("== x   [ok, 1 steps, 0 ms]\n"
+                         "  Power rule:  diff(x^2,x)=2*x\n"
+                         "    @rule powd\n"
+                         "   FlowCE answer: 2*x\n")
+        self.assertEqual(r["rules"], ["powd"])
+        self.assertEqual(r["steps"][0]["rule"], "powd")
+        self.assertEqual(r["noise"], [])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

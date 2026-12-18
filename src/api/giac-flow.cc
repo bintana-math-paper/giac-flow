@@ -629,6 +629,7 @@ json skeleton(const std::string &op)
         out["steps"] = json::array();
         out["methods"] = 0;
         out["method"] = "";
+        out["method_id"] = "";
     } else if (op == "analyze") {
         out["lines"] = json::array();
     }
@@ -784,6 +785,7 @@ json steps_request(const json &req, gf_session *s)
         const char *title = steps_title(st);
         const char *formula = steps_formula(st);
         list.push_back({{"title", title ? title : ""},
+                        {"rule", steps_rule_id(st)},
                         {"formula", formula ? formula : ""},
                         {"math", printed(steps_math(st, s->ctx), s->ctx)},
                         {"table", step_table(st, s->ctx)},
@@ -794,6 +796,7 @@ json steps_request(const json &req, gf_session *s)
     out["steps"] = ok ? list : json::array();
     out["methods"] = steps_methods;
     out["method"] = steps_method_name ? steps_method_name : "";
+    out["method_id"] = steps_method_id ? steps_method_id : "";
     out["answer"] = printed(answer, s->ctx);
     return out;
 }

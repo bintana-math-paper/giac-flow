@@ -65,11 +65,17 @@ void print_steps(gf_session *s, const char *expr)
     if (methods > 1)
         std::printf("   method %d of %d: %s\n", chosen % methods + 1, methods,
                     text(r, "method").c_str());
+    const bool with_rules = std::getenv("STEPS_RULES") != nullptr;
     for (const json &step : steps) {
         const std::string title = text(step, "title");
         const int depth = step.value("depth", 0);
         std::printf("%*s%s%s%s\n", 2 + 4 * depth, "", title.c_str(),
                     title.empty() ? "= " : ":  ", text(step, "math").c_str());
+        if (with_rules) {
+            const std::string rule = text(step, "rule");
+            if (!rule.empty())
+                std::printf("%*s@rule %s\n", 2 + 4 * depth, "", rule.c_str());
+        }
     }
     std::printf("   FlowCE answer: %s\n", text(r, "answer").c_str());
     std::fflush(stdout);

@@ -61,6 +61,10 @@ units 0 of 4, algebra2 41 of 41.
   makes `check.py` exit nonzero.
 - **Chains** (`chains.py`): no problem.  Decimal literals in series inputs
   normalize to their exact fractions so the chain's first line is found.
+- **Rules** (`rules.py`, from `steps.py run --rules`): 194 of the engine's 481
+  stable rule ids are used, in 1761 steps across 277 problems; the 287 unused
+  ids are listed in `RULE_COVERAGE.md`.  Each `steps` step now carries its
+  stable `rule` id, and alternate methods carry a stable `method_id`.
 - **Decimals** (`core.txt`, tag `decimal`): `diff`, indefinite and definite
   `integrate`, `limit`, `series`, `solve` and a real `0.5` denominator all
   get steps, with every decimal read as its exact fraction.

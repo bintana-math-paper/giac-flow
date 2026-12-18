@@ -92,8 +92,9 @@ and answers JSON, so a new field never changes a signature.
 gf_session *s = gf_open(NULL);  /* {"digits":12,"timeout_ms":20000,"repeatable":true} */
 char *r = gf_call(s, "{\"op\":\"steps\",\"expr\":\"integrate(x*sin(x),x)\"}");
 /* {"ok":true,"answer":"-x*cos(x)+sin(x)","steps":[{"title":"Integration by parts",
-    "formula":"...","math":"...","depth":0},...],"methods":0,"method":"",
-    "error":"","timeout":false,"ms":3.1,"warnings":[]} */
+    "rule":"parts","formula":"...","math":"...","table":null,"depth":0},...],
+    "methods":0,"method":"","method_id":"","error":"","timeout":false,"ms":3.1,
+    "warnings":[]} */
 gf_free(r);
 gf_close(s);
 ```
@@ -101,13 +102,19 @@ gf_close(s);
 | op | fields | answer |
 |---|---|---|
 | `eval` | `expr`, `digits` (an approximation) | `answer`, `latex` |
-| `steps` | `expr`, `method` (a problem's other way) | `answer`, `steps`, `methods`, `method` |
+| `steps` | `expr`, `method` (a problem's other way) | `answer`, `steps`, `methods`, `method`, `method_id` |
 | `analyze` | `expr` | `lines` (`kind`, `sep`, `separator`, `text`, `math`, `items`) |
 | `version` | | `version` |
 
-Every `steps` step has `title`, `formula`, `math`, `table` and `depth`;
-`table` is null or `{"rows": [[{"text", "new"}, ...], ...]}` for a step drawn
-as a grid.  Every `analyze` line also has `items`
+Every `steps` step has `title`, `rule`, `formula`, `math`, `table` and
+`depth`; `rule` is a stable lowercase identifier from the engine's `R_*`
+enum (for example `parts`), so a client or the corpus can track rules without
+depending on the English title.  `method_id` is the stable identifier of a
+chosen alternate method (`quadratic-formula`, `completing-the-square`,
+`long-division`, `synthetic-division`, `factor-and-cancel`), while `method`
+is its human title.  `table` is null or
+`{"rows": [[{"text", "new"}, ...], ...]}` for a step drawn as a grid.  Every
+`analyze` line also has `items`
 (`[{"type":"text"|"math","value":"..."}]`) split at newlines without control
 markers.
 
