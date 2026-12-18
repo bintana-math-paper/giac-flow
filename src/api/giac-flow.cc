@@ -537,8 +537,8 @@ bool json_integer(const json &j, T &out)
 // a timeout) answers them too, so a caller reads the same shape either way.
 json skeleton(const std::string &op)
 {
-    json out{{"ok", false}, {"error", ""}, {"timeout", false}, {"ms", 0},
-             {"warnings", json::array()}};
+    json out{{"ok", false}, {"error", ""}, {"error_code", ""},
+             {"timeout", false}, {"ms", 0}, {"warnings", json::array()}};
     if (op == "eval") {
         out["answer"] = "";
         out["latex"] = "";
@@ -553,21 +553,31 @@ json skeleton(const std::string &op)
     return out;
 }
 
-json failure(const std::string &message, const std::string &op = "")
+json failure(const std::string &message, const std::string &op,
+             const std::string &error_code)
 {
     json out = skeleton(op);
     out["error"] = message;
+    out["error_code"] = error_code;
     return out;
+}
+
+void set_error(json &out, const std::string &error_code, const std::string &message)
+{
+    out["error_code"] = error_code;
+    out["error"] = message;
 }
 
 // The parsed expression, or a message: a syntax error, or a function not on
 // the list.
-bool parse(const json &req, giac::context *ctx, giac::gen &g, std::string &error)
+bool parse(const json &req, giac::context *ctx, giac::gen &g,
+           std::string &error, std::string &error_code)
 {
     bool exact = true;
     if (req.contains("exact")) {
         if (!req["exact"].is_boolean()) {
             error = "exact must be a boolean";
+            error_code = "bad-request";
             return false;
         }
         exact = req["exact"].get<bool>();
@@ -582,11 +592,13 @@ bool parse(const json &req, giac::context *ctx, giac::gen &g, std::string &error
         const std::string near = giac::error_token_name(ctx);
         if (!near.empty())
             error += " near " + near;
+        error_code = "syntax";
         return false;
     }
     std::string name;
     if (refused(g, name)) {
         error = "giac-flow does not evaluate " + name;
+        error_code = "refused-function";
         return false;
     }
     return true;
@@ -596,16 +608,16 @@ json eval_request(const json &req, gf_session *s)
 {
     json out = skeleton("eval");
     giac::gen g;
-    std::string error;
-    if (!parse(req, s->ctx, g, error)) {
-        out["error"] = error;
+    std::string error, error_code;
+    if (!parse(req, s->ctx, g, error, error_code)) {
+        set_error(out, error_code, error);
         return out;
     }
     giac::gen r;
     if (req.contains("digits")) {
         int digits = 0;
         if (!json_integer(req["digits"], digits) || digits < 0) {
-            out["error"] = "digits must be a non-negative integer";
+            set_error(out, "bad-request", "digits must be a non-negative integer");
             return out;
         }
         r = giac::_evalf(giac::makesequence(g, digits), s->ctx);
@@ -613,23 +625,57 @@ json eval_request(const json &req, gf_session *s)
         r = answer_of(g, s->ctx);
     }
     out["ok"] = !giac::is_undef(r) || giac::is_undef(g);
+    out["error_code"] = out["ok"] ? "" : "undef";
     out["answer"] = printed(r, s->ctx);
     out["latex"] = giac::gen2tex(r, s->ctx);
     return out;
+}
+
+json step_table(const step_t &st, giac::context *ctx)
+{
+    const std::string text = steps_table(st, ctx);
+    if (text.empty())
+        return nullptr;
+    json rows = json::array();
+    size_t start = 0;
+    while (start <= text.size()) {
+        const size_t end = text.find('\n', start);
+        const std::string row = text.substr(
+            start, end == std::string::npos ? std::string::npos : end - start);
+        json cells = json::array();
+        size_t cell_start = 0;
+        while (cell_start <= row.size()) {
+            const size_t cell_end = row.find('\t', cell_start);
+            std::string cell = row.substr(
+                cell_start, cell_end == std::string::npos ? std::string::npos : cell_end - cell_start);
+            bool fresh = !cell.empty() && cell[0] == '\1';
+            if (fresh)
+                cell.erase(0, 1);
+            cells.push_back({{"text", cell}, {"new", fresh}});
+            if (cell_end == std::string::npos)
+                break;
+            cell_start = cell_end + 1;
+        }
+        rows.push_back(cells);
+        if (end == std::string::npos)
+            break;
+        start = end + 1;
+    }
+    return json{{"rows", rows}};
 }
 
 json steps_request(const json &req, gf_session *s)
 {
     json out = skeleton("steps");
     giac::gen g;
-    std::string error;
-    if (!parse(req, s->ctx, g, error)) {
-        out["error"] = error;
+    std::string error, error_code;
+    if (!parse(req, s->ctx, g, error, error_code)) {
+        set_error(out, error_code, error);
         return out;
     }
     int method = 0;
     if (req.contains("method") && !json_integer(req["method"], method)) {
-        out["error"] = "method must be an integer";
+        set_error(out, "bad-request", "method must be an integer");
         return out;
     }
     // a textbook factorization is over the rationals: x^10-1 into (x-1),
@@ -658,9 +704,11 @@ json steps_request(const json &req, gf_session *s)
         list.push_back({{"title", title ? title : ""},
                         {"formula", formula ? formula : ""},
                         {"math", printed(steps_math(st, s->ctx), s->ctx)},
+                        {"table", step_table(st, s->ctx)},
                         {"depth", st.depth}});
     }
     out["ok"] = ok;
+    out["error_code"] = ok ? "" : "no-steps";
     out["steps"] = ok ? list : json::array();
     out["methods"] = steps_methods;
     out["method"] = steps_method_name ? steps_method_name : "";
@@ -668,23 +716,52 @@ json steps_request(const json &req, gf_session *s)
     return out;
 }
 
+json analyze_items(const std::string &math)
+{
+    json items = json::array();
+    if (math.empty())
+        return items;
+    size_t start = 0;
+    while (start <= math.size()) {
+        const size_t end = math.find('\n', start);
+        std::string item = math.substr(
+            start, end == std::string::npos ? std::string::npos : end - start);
+        const bool is_text = !item.empty() && item[0] == '\1';
+        if (is_text)
+            item.erase(0, 1);
+        items.push_back({{"type", is_text ? "text" : "math"},
+                         {"value", ascii_roots(item)}});
+        if (end == std::string::npos)
+            break;
+        start = end + 1;
+    }
+    return items;
+}
+
 json analyze_request(const json &req, gf_session *s)
 {
     json out = skeleton("analyze");
     giac::gen g;
-    std::string error;
-    if (!parse(req, s->ctx, g, error)) {
-        out["error"] = error;
+    std::string error, error_code;
+    if (!parse(req, s->ctx, g, error, error_code)) {
+        set_error(out, error_code, error);
         return out;
     }
     std::vector<an_line> lines;
     const char *why = analyze_of(g, lines, s->ctx);
     json list = json::array();
-    for (const an_line &l : lines)
+    for (const an_line &l : lines) {
+        const char *separator = l.sep == AN_OR ? " or "
+                              : l.sep == AN_SPACE ? " " : ", ";
         list.push_back({{"kind", l.kind}, {"sep", l.sep},
-                        {"text", l.text ? l.text : ""}, {"math", ascii_roots(l.math)}});
+                        {"separator", separator},
+                        {"text", l.text ? l.text : ""},
+                        {"math", ascii_roots(l.math)},
+                        {"items", analyze_items(l.math)}});
+    }
     out["ok"] = why == nullptr;
     out["error"] = why ? why : "";
+    out["error_code"] = why ? "analysis-failed" : "";
     out["lines"] = list;
     return out;
 }
@@ -765,27 +842,27 @@ const char *gf_version(void)
 char *gf_call(gf_session *s, const char *request_json)
 {
     if (!s)
-        return json_answer(failure("no session"));
+        return json_answer(failure("no session", "", "no-session"));
     std::string op;
     try {
         json req = json::parse(request_json ? request_json : "", nullptr, false);
         if (req.is_discarded() || !req.is_object())
-            return json_answer(failure("the request is not a JSON object"));
+            return json_answer(failure("the request is not a JSON object", "", "bad-request"));
         if (!req.contains("op") || !req["op"].is_string())
-            return json_answer(failure("the request has no \"op\" string"));
+            return json_answer(failure("the request has no \"op\" string", "", "bad-request"));
         op = req["op"].get<std::string>();
         if (op != "version" && op != "eval" && op != "steps" && op != "analyze")
-            return json_answer(failure("unknown op '" + op + "'"));
+            return json_answer(failure("unknown op '" + op + "'", "", "unknown-op"));
         bool repeatable = s->repeatable;
         if (req.contains("repeatable")) {
             if (!req["repeatable"].is_boolean())
-                return json_answer(failure("repeatable must be a boolean", op));
+                return json_answer(failure("repeatable must be a boolean", op, "bad-request"));
             repeatable = req["repeatable"].get<bool>();
         }
         long budget = s->timeout_ms;
         if (req.contains("timeout_ms")) {
             if (!json_integer(req["timeout_ms"], budget))
-                return json_answer(failure("timeout_ms must be an integer", op));
+                return json_answer(failure("timeout_ms must be an integer", op, "bad-request"));
         }
         if (op == "version") {
             json out = skeleton(op);
@@ -794,7 +871,7 @@ char *gf_call(gf_session *s, const char *request_json)
             return json_answer(out);
         }
         if (!req.contains("expr") || !req["expr"].is_string())
-            return json_answer(failure("the request has no \"expr\" string", op));
+            return json_answer(failure("the request has no \"expr\" string", op, "bad-request"));
 
         std::lock_guard<std::mutex> lock(engine);
         CNumbers c_numbers;
@@ -833,9 +910,9 @@ char *gf_call(gf_session *s, const char *request_json)
                 else
                     out = analyze_request(req, s);
             } catch (const std::exception &) {
-                out = failure("internal error", op);
+                out = failure("internal error", op, "internal");
             } catch (...) {
-                out = failure("internal error", op);
+                out = failure("internal error", op, "internal");
             }
             alarm.stop();
             hit = alarm.hit() || s->stopped;
@@ -848,7 +925,7 @@ char *gf_call(gf_session *s, const char *request_json)
             out = failure(s->stopped ? "interrupted"
                                      : "the engine did not finish within " +
                                            std::to_string(budget) + " ms",
-                          op);
+                          op, s->stopped ? "interrupted" : "timeout");
             out["timeout"] = true;
         } else {
             out["timeout"] = false;
@@ -858,9 +935,9 @@ char *gf_call(gf_session *s, const char *request_json)
                         std::chrono::steady_clock::now() - start).count();
         return json_answer(out);
     } catch (const std::exception &) {
-        return json_answer(failure("internal error", op));
+        return json_answer(failure("internal error", op, "internal"));
     } catch (...) {
-        return json_answer(failure("internal error", op));
+        return json_answer(failure("internal error", op, "internal"));
     }
 }
 

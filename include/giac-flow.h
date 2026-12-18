@@ -21,9 +21,27 @@
  *   {"op":"analyze", "expr":"..."}
  *   {"op":"version"}
  *
- * Every answer has "ok", "error" (empty when ok), "timeout", "ms" and
- * "warnings": [{code, text}], what Giac's log said the answer rests on
- * (text is Giac's line, for a person; code is the contract).  The codes:
+ * Every answer has "ok", "error" (empty when ok), "error_code", "timeout",
+ * "ms" and "warnings": [{code, text}], what Giac's log said the answer rests
+ * on (text is Giac's line, for a person; code is the contract).  error_code
+ * is empty when ok and otherwise one of:
+ *
+ *   bad-request         the request is not a JSON object, lacks a required
+ *                       string, or has a field of the wrong type or value
+ *   unknown-op          op is not eval, steps, analyze or version
+ *   no-session          gf_call was given a NULL session
+ *   syntax              the expression does not parse
+ *   refused-function    the expression names a function not on the list
+ *   no-steps            steps has no chain to show; "answer" is still there
+ *                       and "error" is empty
+ *   undef               eval left the expression undefined
+ *   timeout             the call exceeded its budget
+ *   interrupted         gf_interrupt stopped the call
+ *   analysis-failed     analyze could not analyse the expression; "error"
+ *                       says why
+ *   internal            an unexpected failure in the engine
+ *
+ * Warning codes:
  *
  *   root-choice          a root of a polynomial with parameters was chosen
  *                        at sample parameter values; the branch may be wrong
@@ -35,11 +53,14 @@
  *   approximate          the exact answer went through floating point
  *   other                a Giac warning that has no code of its own
  *
- * A code is added, never renamed (src/api/warnings.h maps Giac's messages to
- * them); eval
- * adds "answer" and "latex"; steps adds "answer", "steps" ([{title, formula,
- * math, depth}]), "methods" and "method"; analyze adds "lines" ([{kind,
- * sep, text, math}], see src/steps/analyze.h).  "expr" is Giac syntax.
+ * A warning code is added, never renamed (src/api/warnings.h maps Giac's
+ * messages to them).  eval adds "answer" and "latex"; steps adds "answer",
+ * "steps" ([{title, formula, math, table, depth}]), "methods" and "method";
+ * "table" is null or {"rows": [[{"text", "new"}, ...], ...]} for a step drawn
+ * as a grid; analyze adds "lines" ([{kind, sep, separator, text, math, items}],
+ * see src/steps/analyze.h), where items is [{"type": "text" or "math",
+ * "value"}] split at newlines and free of the old control markers.  "expr"
+ * is Giac syntax.
  *
  * Only mathematics: an expression is parsed, then every function in it must
  * be on the library's list (giac-flow.cc), or the request is refused before

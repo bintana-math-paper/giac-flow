@@ -85,12 +85,23 @@ gf_close(s);
 |---|---|---|
 | `eval` | `expr`, `digits` (an approximation) | `answer`, `latex` |
 | `steps` | `expr`, `method` (a problem's other way) | `answer`, `steps`, `methods`, `method` |
-| `analyze` | `expr` | `lines` (`kind`, `sep`, `text`, `math`) |
+| `analyze` | `expr` | `lines` (`kind`, `sep`, `separator`, `text`, `math`, `items`) |
 | `version` | | `version` |
 
-Every answer has `ok`, `error`, `timeout`, `ms` and `warnings`, and a
-failed call answers its op's fields too, empty.  A request field of the wrong
-type is refused with `"ok":false`, never an exception across the C API.
+Every `steps` step has `title`, `formula`, `math`, `table` and `depth`;
+`table` is null or `{"rows": [[{"text", "new"}, ...], ...]}` for a step drawn
+as a grid.  Every `analyze` line also has `items`
+(`[{"type":"text"|"math","value":"..."}]`) split at newlines without control
+markers.
+
+Every answer has `ok`, `error`, `error_code`, `timeout`, `ms` and
+`warnings`, and a failed call answers its op's fields too, empty.  A request
+field of the wrong type is refused with `"ok":false`, never an exception
+across the C API.  `error_code` is empty on success and otherwise one of
+`bad-request`, `unknown-op`, `no-session`, `syntax`, `refused-function`,
+`no-steps`, `undef`, `timeout`, `interrupted`, `analysis-failed` or
+`internal`; in particular, a `steps` call with no chain has `"ok":false`,
+`"error":""` and `"error_code":"no-steps"`, with its `answer` still present.
 `timeout_ms` in any request overrides the session's budget, and `gf_interrupt`
 stops a call from another thread.
 

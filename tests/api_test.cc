@@ -63,7 +63,8 @@ int main()
     gf_close(typed);
 
     json r = call(s, {{"op", "version"}});
-    check(r["ok"] == true && has(r, "version", "giac-flow"), "version", r);
+    check(r["ok"] == true && r["error_code"] == "" && has(r, "version", "giac-flow"),
+          "version", r);
 
     // eval
     r = call(s, {{"op", "eval"}, {"expr", "200/3"}});
@@ -97,7 +98,8 @@ int main()
 
     // what is not on the list, and what does not parse
     r = call(s, {{"op", "eval"}, {"expr", "read(\"/etc/hostname\")"}});
-    check(r["ok"] == false && has(r, "error", "read"), "read is refused", r);
+    check(r["ok"] == false && r["error_code"] == "refused-function" &&
+              has(r, "error", "read"), "read is refused", r);
     r = call(s, {{"op", "eval"}, {"expr", "1+expr(\"2+2\")"}});
     check(r["ok"] == false && has(r, "error", "expr"), "expr is refused", r);
     r = call(s, {{"op", "eval"}, {"expr", "a:=3"}});
@@ -106,47 +108,60 @@ int main()
     check(r["ok"] == true && has(r, "answer", "sin(x)/x") && has(r, "answer", "atan(exp(x))"),
           "the reciprocal hyperbolic and the integral sine and cosine are on the list", r);
     r = call(s, {{"op", "eval"}, {"expr", "2+*3"}});
-    check(r["ok"] == false && has(r, "error", "syntax error"), "a syntax error", r);
+    check(r["ok"] == false && r["error_code"] == "syntax" &&
+              has(r, "error", "syntax error"), "a syntax error", r);
     r = call(s, {{"op", "nope"}});
-    check(r["ok"] == false && has(r, "error", "unknown op"), "an unknown op", r);
+    check(r["ok"] == false && r["error_code"] == "unknown-op" &&
+              has(r, "error", "unknown op"), "an unknown op", r);
     char *raw = gf_call(s, "{not json");
-    check(json::parse(raw, nullptr, false)["ok"] == false, "a request that is not JSON");
+    json raw_answer = json::parse(raw, nullptr, false);
+    check(raw_answer["ok"] == false && raw_answer["error_code"] == "bad-request",
+          "a request that is not JSON", raw_answer);
     gf_free(raw);
 
     // typed request fields: a bad type is a clean refusal, never an exception
     // across the C boundary, and the session still works afterwards
     r = call(s, json{{"op", 3}});
-    check(r["ok"] == false && has(r, "error", "op"), "a non-string op is refused", r);
+    check(r["ok"] == false && r["error_code"] == "bad-request" &&
+              has(r, "error", "op"), "a non-string op is refused", r);
     r = call(s, json{{"op", nullptr}});
-    check(r["ok"] == false && has(r, "error", "op"), "a null op is refused", r);
+    check(r["ok"] == false && r["error_code"] == "bad-request" &&
+              has(r, "error", "op"), "a null op is refused", r);
     r = call(s, {{"op", "eval"}, {"expr", "2+2"}, {"timeout_ms", "x"}});
-    check(r["ok"] == false && has(r, "error", "timeout_ms") &&
-              !has(r, "error", "json.exception"),
+    check(r["ok"] == false && r["error_code"] == "bad-request" &&
+              has(r, "error", "timeout_ms") && !has(r, "error", "json.exception"),
           "a non-number timeout_ms is refused cleanly", r);
     r = call(s, {{"op", "eval"}, {"expr", "2+2"}, {"timeout_ms", true}});
-    check(r["ok"] == false && has(r, "error", "timeout_ms"),
+    check(r["ok"] == false && r["error_code"] == "bad-request" &&
+              has(r, "error", "timeout_ms"),
           "a boolean timeout_ms is refused cleanly", r);
     r = call(s, {{"op", "eval"}, {"expr", "2+2"}, {"timeout_ms", 1.5}});
-    check(r["ok"] == false && has(r, "error", "timeout_ms"),
+    check(r["ok"] == false && r["error_code"] == "bad-request" &&
+              has(r, "error", "timeout_ms"),
           "a fractional timeout_ms is refused cleanly", r);
     r = call(s, {{"op", "eval"}, {"expr", "2+2"}, {"repeatable", "yes"}});
-    check(r["ok"] == false && has(r, "error", "repeatable"),
+    check(r["ok"] == false && r["error_code"] == "bad-request" &&
+              has(r, "error", "repeatable"),
           "a non-boolean repeatable is refused cleanly", r);
     r = call(s, {{"op", "eval"}, {"expr", "2+2"}, {"exact", "yes"}});
-    check(r["ok"] == false && has(r, "error", "exact") &&
-              !has(r, "error", "json.exception"),
+    check(r["ok"] == false && r["error_code"] == "bad-request" &&
+              has(r, "error", "exact") && !has(r, "error", "json.exception"),
           "a non-boolean exact is refused cleanly", r);
     r = call(s, {{"op", "eval"}, {"expr", "2+2"}, {"digits", "x"}});
-    check(r["ok"] == false && has(r, "error", "digits"),
+    check(r["ok"] == false && r["error_code"] == "bad-request" &&
+              has(r, "error", "digits"),
           "a non-number digits is refused cleanly", r);
     r = call(s, {{"op", "eval"}, {"expr", "2+2"}, {"digits", 1.5}});
-    check(r["ok"] == false && has(r, "error", "digits"),
+    check(r["ok"] == false && r["error_code"] == "bad-request" &&
+              has(r, "error", "digits"),
           "a fractional digits is refused cleanly", r);
     r = call(s, {{"op", "eval"}, {"expr", "2+2"}, {"digits", -1}});
-    check(r["ok"] == false && has(r, "error", "digits"),
+    check(r["ok"] == false && r["error_code"] == "bad-request" &&
+              has(r, "error", "digits"),
           "a negative digits is refused cleanly", r);
     r = call(s, {{"op", "steps"}, {"expr", "1+1"}, {"method", "x"}});
-    check(r["ok"] == false && has(r, "error", "method"),
+    check(r["ok"] == false && r["error_code"] == "bad-request" &&
+              has(r, "error", "method"),
           "a non-number method is refused cleanly", r);
     r = call(s, {{"op", "eval"}, {"expr", "2+2"}});
     check(r["answer"] == "4", "after a typed request refusal the session works", r);
@@ -167,21 +182,75 @@ int main()
     r = call(s, {{"op", "steps"}, {"expr", "limit((1+1/x)^x,x,+infinity)"}});
     check(r["ok"] == true, "steps: an overflow at a sample point is undef", r);
     r = call(s, {{"op", "steps"}, {"expr", "read(\"/etc/hostname\")"}});
-    check(r["ok"] == false && has(r, "error", "read"), "steps: read is refused", r);
+    check(r["ok"] == false && r["error_code"] == "refused-function" &&
+              has(r, "error", "read"), "steps: read is refused", r);
+    r = call(s, {{"op", "steps"}, {"expr", "1+1"}});
+    check(r["ok"] == false && r["error"] == "" && r["error_code"] == "no-steps" &&
+              r["answer"] == "2",
+          "steps: no chain is no-steps, not an error", r);
+    r = call(s, {{"op", "steps"}, {"expr", "quo(x^2-1,x-1)"}, {"method", 1}});
+    bool structured_table = false;
+    bool any_fresh = false;
+    for (const json &step : r["steps"]) {
+        if (!step.contains("table") || !step["table"].is_object())
+            continue;
+        const json &rows = step["table"]["rows"];
+        if (!rows.is_array() || rows.size() != 3)
+            continue;
+        bool shape = true;
+        for (const json &row : rows) {
+            if (!row.is_array() || row.size() != 4)
+                shape = false;
+            for (const json &cell : row) {
+                if (!cell.contains("text") || !cell["text"].is_string() ||
+                    !cell.contains("new") || !cell["new"].is_boolean())
+                    shape = false;
+                if (cell.contains("new") && cell["new"] == true)
+                    any_fresh = true;
+            }
+        }
+        if (shape && rows[0][0]["text"] == "1")
+            structured_table = true;
+    }
+    check(r["ok"] == true && r["steps"].size() > 1 &&
+              r["steps"][0]["table"].is_null() && structured_table && any_fresh,
+          "steps: a synthetic-division table is exposed as rows", r);
 
     // analyze
     r = call(s, {{"op", "analyze"}, {"expr", "x^3-3*x"}});
     check(r["ok"] == true && r["lines"].size() > 3, "analyze: a cubic", r);
+    r = call(s, {{"op", "analyze"}, {"expr", "x^2"}});
+    bool analyze_items = false;
+    bool analyze_text = false;
+    bool no_sentinel = true;
+    for (const json &line : r["lines"]) {
+        if (!line.contains("items") || !line["items"].is_array() ||
+            !line.contains("separator") || !line["separator"].is_string())
+            continue;
+        analyze_items = true;
+        for (const json &item : line["items"]) {
+            if (!item.contains("type") || !item["type"].is_string() ||
+                !item.contains("value") || !item["value"].is_string() ||
+                item["value"].get<std::string>().find('\1') != std::string::npos)
+                no_sentinel = false;
+            if (item["type"] == "text" && item["value"] == "all real numbers")
+                analyze_text = true;
+        }
+    }
+    check(r["ok"] == true && analyze_items && analyze_text && no_sentinel,
+          "analyze: items split math and text without control markers", r);
 
     // timeout, then the session works
     auto t0 = std::chrono::steady_clock::now();
     r = call(s, {{"op", "eval"}, {"expr", "ifactor(2^199-1)"}, {"timeout_ms", 200}});
     double ms = std::chrono::duration<double, std::milli>(
                     std::chrono::steady_clock::now() - t0).count();
-    check(r["ok"] == false && r["timeout"] == true && ms < 2000,
+    check(r["ok"] == false && r["timeout"] == true &&
+              r["error_code"] == "timeout" && ms < 2000,
           "a timeout stops ifactor(2^199-1) (" + std::to_string((int)ms) + " ms)", r);
     r = call(s, {{"op", "steps"}, {"expr", "ifactor(2^199-1)"}, {"timeout_ms", 100}});
-    check(r["timeout"] == true && r["steps"].is_array() && r["steps"].empty() &&
+    check(r["timeout"] == true && r["error_code"] == "timeout" &&
+              r["steps"].is_array() && r["steps"].empty() &&
               r.contains("methods") && r.contains("answer"),
           "a stopped steps call answers the steps' fields, empty", r);
     r = call(s, {{"op", "eval"}, {"expr", "2+2"}});
@@ -197,7 +266,8 @@ int main()
     ms = std::chrono::duration<double, std::milli>(
              std::chrono::steady_clock::now() - t0).count();
     stopper.join();
-    check(r["timeout"] == true && has(r, "error", "interrupted") && ms < 2000,
+    check(r["timeout"] == true && r["error_code"] == "interrupted" &&
+              has(r, "error", "interrupted") && ms < 2000,
           "gf_interrupt stops a call (" + std::to_string((int)ms) + " ms)", r);
     r = call(s, {{"op", "steps"}, {"expr", "diff(x^2*sin(x),x)"}});
     check(r["ok"] == true, "after an interruption the session works", r);
