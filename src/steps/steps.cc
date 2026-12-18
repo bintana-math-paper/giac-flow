@@ -67,6 +67,8 @@ enum {
   // number theory: gcd, lcm, integer division
   R_GCD_EUCLID, R_GCD_FACTOR, R_GCD_RESULT, R_LCM_GCD, R_LCM_RESULT,
   R_INTDIV, R_QUO_RESULT, R_REM_RESULT,
+  // rational simplification
+  R_NORM_CD, R_NORM_CANCEL,
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   R_VGIVEN, R_VL, R_VDOT, R_VCROSS, R_VMAG, R_VTRIG, R_VADD, R_VSMUL, R_VPROJ, R_VSCAL, R_VANG, R_VORTH, R_VPAR, R_VALL, R_VPN, R_VCHK,
   R_VANGD, R_VUNDEF, R_VANS,
@@ -562,6 +564,9 @@ static const rule_t RULES[]={
   {ST("Integer division"),ST("a=q*b+r"),T_A},
   {ST("Quotient"),0,T_A},
   {ST("Remainder"),0,T_A},
+  // rational simplification
+  {ST("Common denominator"),ST("a/b+c/d=(a*d+c*b)/(b*d)"),T_A_is_B},
+  {ST("Factor and cancel"),0,T_A_is_B},
 #if defined FLOWCE_VECTORS || defined HOSTGIAC
   {SP("The vectors"),0,T_A},
   {SP(""),0,T_A},
@@ -6586,6 +6591,22 @@ static NOINL gen facshow(const gen & p){
   const gen f=flow_undef_on_error([&]{ return _factor(p,CTX); });
   return is_undef(f) || f.type==_STRNG ? p : f;
 }
+static NOINL bool normal_steps(const gen & input){
+  const gen & a=arg(input);
+  const gen e=a.type==_VECT?a[0]:a;
+  const gen r=flow_undef_on_error([&]{ return normal(e,CTX); });
+  if (is_undef(r) || pr(r)==pr(e)) return false;
+  S(e.is_plus()?R_NORM_CD:R_NORM_CANCEL,e,r);
+  return true;
+}
+static NOINL bool simplify_steps(const gen & input){
+  const gen & a=arg(input);
+  const gen e=a.type==_VECT?a[0]:a;
+  const gen r=flow_undef_on_error([&]{ return _simplify(e,CTX); });
+  if (is_undef(r) || pr(r)==pr(e)) return false;
+  S(R_SIMP,e,r);
+  return true;
+}
 static NOINL bool gcd_lcm_steps(const gen & input,bool lcm_mode){
   const gen & a=arg(input);
   if (a.type!=_VECT || a._VECTptr->size()!=2) return false;
@@ -8165,6 +8186,8 @@ bool steps_of(const gen & input_,std::vector<step_t> & out,GIAC_CONTEXT){
   if (input.is_symb_of_sommet(at_lcm)) return gcd_lcm_steps(input,true) && !out.empty();
   if (input.is_symb_of_sommet(at_irem)) return intdiv_steps(input,false) && !out.empty();
   if (input.is_symb_of_sommet(at_iquo)) return intdiv_steps(input,true) && !out.empty();
+  if (input.is_symb_of_sommet(at_normal)) return normal_steps(input) && !out.empty();
+  if (input.is_symb_of_sommet(at_simplify)) return simplify_steps(input) && !out.empty();
   if (div_of(input,true)) return !out.empty(); // (DeltaCE) a division of polynomials typed: its long division
   gen lhs=0,ap=app_(input,true,lhs); // an application: its setup, then its integral's steps
   var_=&x;

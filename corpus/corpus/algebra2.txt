@@ -41,3 +41,9 @@ lcm	lcm(4,6)
 lcm	lcm(x^2-1,x-1)
 irem	irem(7,3)
 iquo	iquo(7,3)
+
+# rational simplification
+normal	normal(1/x+1/y)
+normal	normal((x^2-1)/(x-1))
+simplify	simplify((x^2-1)/(x-1))
+simplify	simplify(ln(8)/ln(2))

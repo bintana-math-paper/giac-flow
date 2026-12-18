@@ -56,6 +56,8 @@ expect "steps: gcd polynomial" "Factor both"               "$STEPS" -S -e "gcd(x
 expect "steps: lcm"            "Least common multiple"     "$STEPS" -S -e "lcm(4,6)"
 expect "steps: integer division" "Integer division"        "$STEPS" -S -e "irem(7,3)"
 expect "steps: quotient"       "Quotient"                  "$STEPS" -S -e "iquo(7,3)"
+expect "steps: normal"         "Common denominator"        "$STEPS" -S -e "normal(1/x+1/y)"
+expect "steps: simplify"       "Simplify"                  "$STEPS" -S -e "simplify((x^2-1)/(x-1))"
 
 echo "smoke: $passed passed, $failed failed"
 exit "$failed"
