@@ -8,11 +8,13 @@
 # are GMP and MPFR.  The source list and the definitions follow its own
 # CMakeLists.txt, which GeoGebra builds for Linux, macOS and Windows.
 cmake_minimum_required(VERSION 3.24)
-project(giac-flow CXX C)
+project(giac-flow VERSION 0.1.0 LANGUAGES CXX C)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+include(GNUInstallDirs)
+include(CMakePackageConfigHelpers)
 
 # The two checks GIAC's own CMake offers, for the hardened/sanitizer CI job.
 option(GIAC_FLOW_HARDENED_STL "Enable STL bounds checking (_GLIBCXX_ASSERTIONS / _LIBCPP_HARDENING_MODE_EXTENSIVE)" OFF)
@@ -143,23 +145,28 @@ endif()
 # The C API (include/giac-flow.h) over the engine.  Linking it, link the
 # engine whole: implicitdiff registers itself at start and nothing calls it
 # by name.
-function(giac_flow_api target)
-    target_include_directories(${target} PUBLIC include)
+function(giac_flow_api target link_visibility)
+    target_include_directories(${target} PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
     target_include_directories(${target} PRIVATE vendor) # nlohmann/json.hpp (MIT)
     target_compile_definitions(${target} PRIVATE
-        GIAC_FLOW_VERSION="0.1.0" GIAC_FLOW_GIAC_COMMIT="${GIAC_COMMIT}")
-    target_link_libraries(${target} PUBLIC "$<LINK_LIBRARY:WHOLE_ARCHIVE,giac-flow-engine>")
+        GIAC_FLOW_VERSION="${PROJECT_VERSION}" GIAC_FLOW_GIAC_COMMIT="${GIAC_COMMIT}")
+    target_link_libraries(${target} ${link_visibility} "$<LINK_LIBRARY:WHOLE_ARCHIVE,giac-flow-engine>")
 endfunction()
 
 add_library(giac-flow STATIC src/api/giac-flow.cc)
-giac_flow_api(giac-flow)
+giac_flow_api(giac-flow PUBLIC)
 
 # The same API as a shared library for other programs: it exports the gf_*
 # functions (GF_API) and keeps Giac's and the engine's symbols to itself.
 add_library(giacflow SHARED src/api/giac-flow.cc)
-giac_flow_api(giacflow)
+giac_flow_api(giacflow PRIVATE)
 target_compile_definitions(giacflow PRIVATE GIAC_FLOW_SHARED_BUILD)
-set_target_properties(giacflow PROPERTIES CXX_VISIBILITY_PRESET hidden)
+target_compile_definitions(giacflow INTERFACE GIAC_FLOW_SHARED)
+set_target_properties(giacflow PROPERTIES
+    CXX_VISIBILITY_PRESET hidden
+    EXPORT_NAME giac-flow)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_options(giacflow PRIVATE "LINKER:--exclude-libs,ALL"
         "LINKER:--version-script=${CMAKE_CURRENT_SOURCE_DIR}/src/api/giacflow.map")
@@ -181,3 +188,38 @@ target_link_libraries(giac-flow-server PRIVATE giac-flow)
 add_executable(giac-flow-test tests/api_test.cc)
 target_link_libraries(giac-flow-test PRIVATE giac-flow)
 target_include_directories(giac-flow-test PRIVATE vendor)
+
+# Installing: the header, the shared library and the server, a CMake package
+# (find_package(giac-flow), target giac-flow::giac-flow) and pkg-config.
+install(FILES include/giac-flow.h
+        DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(TARGETS giacflow
+        EXPORT giac-flowTargets
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+        LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+        ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR})
+install(TARGETS giac-flow-server
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(EXPORT giac-flowTargets
+        FILE giac-flowTargets.cmake
+        NAMESPACE giac-flow::
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/giac-flow)
+configure_package_config_file(
+    cmake/giac-flowConfig.cmake.in
+    ${CMAKE_CURRENT_BINARY_DIR}/giac-flowConfig.cmake
+    INSTALL_DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/giac-flow)
+write_basic_package_version_file(
+    ${CMAKE_CURRENT_BINARY_DIR}/giac-flowConfigVersion.cmake
+    VERSION ${PROJECT_VERSION}
+    COMPATIBILITY SameMajorVersion)
+install(FILES
+        ${CMAKE_CURRENT_BINARY_DIR}/giac-flowConfig.cmake
+        ${CMAKE_CURRENT_BINARY_DIR}/giac-flowConfigVersion.cmake
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/giac-flow)
+file(RELATIVE_PATH GIAC_FLOW_PC_PREFIX
+     "${CMAKE_INSTALL_FULL_LIBDIR}/pkgconfig" "${CMAKE_INSTALL_PREFIX}")
+string(REGEX REPLACE "/$" "" GIAC_FLOW_PC_PREFIX "${GIAC_FLOW_PC_PREFIX}")
+configure_file(cmake/giac-flow.pc.in
+               ${CMAKE_CURRENT_BINARY_DIR}/giac-flow.pc @ONLY)
+install(FILES ${CMAKE_CURRENT_BINARY_DIR}/giac-flow.pc
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)

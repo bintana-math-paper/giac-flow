@@ -35,6 +35,22 @@ engine (`src/steps`, see its README) behind the C API, and
 `giac-flow-steps -S -e EXPR` prints a problem's steps through that API in the
 format of FlowCE's host driver (`-p` evaluates), for the step corpus.
 
+## Installing
+
+Installing provides the header, the shared library `libgiacflow`, the
+`giac-flow-server` executable, a CMake package and a pkg-config file:
+
+```sh
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j
+cmake --install build --prefix /usr/local
+```
+
+A CMake consumer uses `find_package(giac-flow CONFIG REQUIRED)` and links
+`giac-flow::giac-flow`; a pkg-config consumer uses
+`pkg-config --cflags --libs giac-flow`.  The static `giac-flow` target stays
+available to projects that add this source tree with `add_subdirectory`.
+
 ## The step corpus
 
 `corpus/` is the measured coverage: 299 school and university exercises

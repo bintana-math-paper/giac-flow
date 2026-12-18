@@ -37,6 +37,8 @@ jobs:
         run: tests/smoke.sh build | tee smoke.log; tests/ci-annotate.sh linux smoke.log
       - name: API
         run: tests/api.sh build | tee api.log; tests/ci-annotate.sh linux api.log
+      - name: Install
+        run: tests/install.sh build | tee install.log; tests/ci-annotate.sh linux install.log
       - name: Locale check ran
         run: grep -q 'a decimal point under' api.log || { echo "::error title=linux locale::the decimal-comma test did not run"; exit 1; }
       - name: Corpus

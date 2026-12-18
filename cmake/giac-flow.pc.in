@@ -1,0 +1,10 @@
+prefix=${pcfiledir}/@GIAC_FLOW_PC_PREFIX@
+exec_prefix=${prefix}
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@
+
+Name: giac-flow
+Description: computer algebra with textbook steps, on Giac
+Version: @PROJECT_VERSION@
+Libs: -L${libdir} -lgiacflow
+Cflags: -I${includedir}
