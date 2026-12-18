@@ -14,7 +14,11 @@
  *
  * Requests (`op`, then its fields; `timeout_ms` and `repeatable` in any of
  * them override the session's, and `"exact":false` keeps decimal literals as
- * decimals: by default 0.5 is read as 1/2, as a textbook chain is exact):
+ * decimals: by default 0.5 is read as 1/2, as a textbook chain is exact).
+ * The exact rewrite handles literals whose significand has at most 18 digits
+ * and whose net decimal scale (exponent minus fractional digits) lies in
+ * [-18, 18].  A literal outside that range is passed to Giac unchanged and
+ * may be approximate even with "exact": true.
  *
  *   {"op":"eval",    "expr":"...", "digits":30}   digits: an approximation
  *   {"op":"steps",   "expr":"...", "method":0}    method: a problem's other way

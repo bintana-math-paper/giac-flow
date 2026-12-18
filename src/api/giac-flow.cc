@@ -150,8 +150,10 @@ bool refused(const giac::gen &g, std::string &name, int depth = 0)
 // A decimal literal as the exact fraction it names: 0.5 is (1/2), 9.81 is
 // (981/100), 1e-3 is (1/1000).  A textbook chain is exact: Giac keeps a
 // decimal as a float and writes diff(1.5*x^2,x) as 1.5*2*x.  Digits inside
-// a name (y1, x2e3) and strings are left alone, and so is a literal too long
-// for 64 bits.
+// a name (y1, x2e3) and strings are left alone.  The conversion uses 64-bit
+// integers: a significand over 18 digits or a net scale outside [-18, 18]
+// is left as Giac's decimal (approximate), a limit documented in the header
+// and README.
 std::string exact_decimals(const std::string &s)
 {
     auto name_char = [](char c) {

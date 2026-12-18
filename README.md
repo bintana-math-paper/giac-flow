@@ -149,8 +149,12 @@ message the map reads.
 a decimal literal is the exact fraction it names (`0.5` is `1/2`, `9.81` is
 `981/100`; `"exact": false` keeps it a decimal), and square roots in
 answers are written `sqrt(...)`, as Giac reads them back, where GeoGebra's
-Giac prints `√`.  A stopped call leaves the session usable: it starts
-again from a fresh Giac context.
+Giac prints `√`.  The exact-decimal rewrite is bounded: it handles at most
+18 digits in the significand and a net decimal scale (exponent minus
+fractional digits) from -18 to 18.  A longer literal, such as
+`1.234567890123456789` or `1e-19`, is passed through as Giac's decimal and
+may be approximate even with `"exact": true`.  A stopped call leaves the
+session usable: it starts again from a fresh Giac context.
 
 **Only mathematics.**  An expression is parsed, then every function it names
 must be on the library's list (`src/api/giac-flow.cc`) or the request is
