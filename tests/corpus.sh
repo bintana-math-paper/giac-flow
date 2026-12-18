@@ -22,9 +22,10 @@ trap 'rm -rf "$OUT"' EXIT
 
 # the floors (2026-12-18, giac-flow over GeoGebra's Giac 4a4fd40, and
 # the algebra 2 and number-theory chains of FlowCE PR #7)
-PROBLEMS=299
-WITH_STEPS=277
-LINES_PROVED=1302
+PROBLEMS=434
+WITH_STEPS=412
+LINES_PROVED=1556
+RULES_USED=329
 
 passed=0
 failed=0
@@ -37,7 +38,7 @@ else
     fail "parser and checker tests: $(tail -n 5 "$OUT/unit.log" | tr '\n' ' ')"
 fi
 
-for c in core guide guide2 known units algebra2; do
+for c in core guide guide2 known units algebra2 vectors algebra analysis; do
     python3 "$CORPUS/steps.py" run "$CORPUS/corpus/$c.txt" --out "$OUT/$c" --rules > "$OUT/run-$c.log" 2>&1 ||
         fail "run $c: $(tail -n 3 "$OUT/run-$c.log" | tr '\n' ' ')"
 done
@@ -82,7 +83,12 @@ else
 fi
 
 if python3 "$CORPUS/rules.py" "$OUT"/*/steps.jsonl > "$OUT/rules.log" 2>&1; then
-    ok "rules: $(head -n 1 "$OUT/rules.log")"
+    used=$(sed -n 's/^rules: \([0-9]*\) of .*/\1/p' "$OUT/rules.log" | head -n 1)
+    if [ -n "$used" ] && [ "$used" -ge "$RULES_USED" ]; then
+        ok "rules: $(head -n 1 "$OUT/rules.log") (floor $RULES_USED)"
+    else
+        fail "rules: $used used, below the floor $RULES_USED: $(head -n 1 "$OUT/rules.log")"
+    fi
 else
     fail "rules: $(tail -n 3 "$OUT/rules.log" | tr '\n' ' ' | cut -c1-400)"
 fi

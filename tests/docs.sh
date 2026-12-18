@@ -11,6 +11,7 @@ FLOORS="$ROOT/tests/corpus.sh"
 PROBLEMS=$(sed -n 's/^PROBLEMS=//p' "$FLOORS")
 WITH_STEPS=$(sed -n 's/^WITH_STEPS=//p' "$FLOORS")
 LINES_PROVED=$(sed -n 's/^LINES_PROVED=//p' "$FLOORS")
+RULES_USED=$(sed -n 's/^RULES_USED=//p' "$FLOORS")
 NO_STEPS=$((PROBLEMS - WITH_STEPS))
 passed=0
 failed=0
@@ -38,6 +39,10 @@ expect "corpus/RESULTS: headline" "$ROOT/corpus/RESULTS.md" \
     "$WITH_STEPS with steps, $LINES_PROVED proved"
 expect "corpus/RESULTS: totals row" "$ROOT/corpus/RESULTS.md" \
     "| **all** | **$PROBLEMS** | **$WITH_STEPS** | **$NO_STEPS** |"
+expect "corpus/RESULTS: rule coverage" "$ROOT/corpus/RESULTS.md" \
+    "$RULES_USED of the engine's 481"
+expect "RULE_COVERAGE: summary" "$ROOT/corpus/RULE_COVERAGE.md" \
+    "rules: $RULES_USED of 481 used"
 
 echo "docs: $passed passed, $failed failed"
 exit "$failed"
