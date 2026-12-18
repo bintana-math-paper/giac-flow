@@ -166,6 +166,23 @@ int main()
     r = call(s, {{"op", "eval"}, {"expr", "2+2"}});
     check(r["answer"] == "4", "after a typed request refusal the session works", r);
 
+    // Giac can throw a runtime error for a value it cannot report (distinct
+    // one-sided limits, a series it cannot sum, a curve it cannot invert);
+    // these are undef / no-steps, never an internal error
+    r = call(s, {{"op", "eval"}, {"expr", "limit(abs(x)/x,x,0)"}});
+    check(r["ok"] == false && r["error_code"] == "undef" &&
+              !has(r, "error", "internal"),
+          "a distinct one-sided limit is undef, not an internal error", r);
+    r = call(s, {{"op", "steps"}, {"expr", "limit(abs(x)/x,x,0)"}});
+    check(r["error_code"] == "no-steps" && !has(r, "error", "internal"),
+          "steps: a distinct one-sided limit is refused cleanly", r);
+    r = call(s, {{"op", "steps"}, {"expr", "arcparam([t,t^2])"}});
+    check(r["error_code"] != "internal" && !has(r, "error", "internal"),
+          "steps: arcparam without a closed t(s) is not an internal error", r);
+    r = call(s, {{"op", "steps"}, {"expr", "sum(x^n/n^p,n,1,+infinity)"}});
+    check(r["error_code"] == "no-steps" && !has(r, "error", "internal"),
+          "steps: an unsupported power sum is refused cleanly", r);
+
     // steps
     r = call(s, {{"op", "steps"}, {"expr", "integrate(x*sin(x),x)"}});
     check(r["ok"] == true && r["steps"].size() >= 3 &&

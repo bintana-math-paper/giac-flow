@@ -126,8 +126,10 @@ across the C API.  `error_code` is empty on success and otherwise one of
 `no-steps`, `undef`, `timeout`, `interrupted`, `analysis-failed` or
 `internal`; in particular, a `steps` call with no chain has `"ok":false`,
 `"error":""` and `"error_code":"no-steps"`, with its `answer` still present.
-`timeout_ms` in any request overrides the session's budget, and `gf_interrupt`
-stops a call from another thread.
+A runtime error Giac raises for a value it cannot report (a distinct one-sided
+limit, a series it cannot sum, a curve it cannot invert) comes back as `undef`
+or `no-steps`, not as an internal error.  `timeout_ms` in any request overrides
+the session's budget, and `gf_interrupt` stops a call from another thread.
 
 **A decimal point.**  A call writes and reads decimals in the C locale, on
 its own thread only, whatever the host's locale (libqalculate, for one, sets

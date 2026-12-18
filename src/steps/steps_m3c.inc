@@ -198,8 +198,9 @@ static NOINL gen carcp(const gen & r,bool show){
     else S0=rn(_integrate(makesequence(sT,T,0,t),CTX)); }
   if (show) CL(R_CAP1,"s(%0)=%1=%2",t,symbolic(at_integrate,makesequence(sT,T,0,t)),S0);
   if (is_undef(ts)){
-    const gen z=croots(_solve(makesequence(symb_equal(s,S0),t),CTX),t,false);
-    if (z._VECTptr->empty()){ cm_="no formula for t(s)"; return undef; }
+    const gen sol=flow_undef_on_error([&]{ return _solve(makesequence(symb_equal(s,S0),t),CTX); });
+    const gen z=is_undef(sol)?gen(vecteur(),_SEQ__VECT):croots(sol,t,false);
+    if (is_undef(sol) || z._VECTptr->empty()){ cm_="no formula for t(s)"; return undef; }
     ts=rn(z[0]);
   }
   if (!is_zero(tt)){ // p(s): r with t(s) put in, as the key leaves it (expanded, it ran off the screen)

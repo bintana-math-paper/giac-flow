@@ -25,6 +25,7 @@
 #include <cstring>
 #include <mutex>
 #include <streambuf>
+#include <stdexcept>
 #include <string>
 #include <thread>
 #include <unordered_set>
@@ -351,12 +352,23 @@ bool unfolds(const giac::gen &g)
 // rational coefficient may stay as it came (integrate(3/2*x,x) is
 // 3/2*x^2/2): folding it takes ratnormal, which rewrites the whole
 // expression.  A step chain ends in its own form.
-giac::gen answer_of(const giac::gen &g, giac::context *ctx)
+giac::gen answer_of(const giac::gen &g, giac::context *ctx, bool *failed = nullptr)
 {
-    const giac::gen r = giac::eval(g, 1, ctx);
-    if (giac::is_undef(r) || !unfolds(g))
-        return r;
-    return giac::eval(r, 1, ctx);
+    if (failed)
+        *failed = false;
+    try {
+        const giac::gen r = giac::eval(g, 1, ctx);
+        if (giac::is_undef(r) || !unfolds(g))
+            return r;
+        return giac::eval(r, 1, ctx);
+    } catch (const std::runtime_error &) {
+        // Giac reports an undefined result (for example distinct one-sided
+        // limits) by throwing; the API reports it as undef, not an internal
+        // failure.
+        if (failed)
+            *failed = true;
+        return giac::undef;
+    }
 }
 
 // ----------------------------------------------------------------- warnings
@@ -703,7 +715,11 @@ json eval_request(const json &req, gf_session *s)
             set_error(out, "bad-request", "digits must be a non-negative integer");
             return out;
         }
-        r = giac::_evalf(giac::makesequence(g, digits), s->ctx);
+        try {
+            r = giac::_evalf(giac::makesequence(g, digits), s->ctx);
+        } catch (const std::runtime_error &) {
+            r = giac::undef;
+        }
     } else {
         r = answer_of(g, s->ctx);
     }
@@ -773,8 +789,21 @@ json steps_request(const json &req, gf_session *s)
     bool ok = false;
     giac::gen answer;
     try {
-        ok = steps_of(g, steps, s->ctx);
-        answer = answer_of(g, s->ctx);
+        try {
+            ok = steps_of(g, steps, s->ctx);
+        } catch (const std::runtime_error &) {
+            // an exception from Giac inside a rule is "no chain", not an
+            // internal error; answer_of reports the answer independently
+            steps.clear();
+            ok = false;
+        }
+        bool answer_failed = false;
+        answer = answer_of(g, s->ctx, &answer_failed);
+        if (answer_failed) {
+            // the answer could not be computed: the chain is not shown
+            steps.clear();
+            ok = false;
+        }
     } catch (...) {
         giac::withsqrt(roots, s->ctx);
         throw;
@@ -833,7 +862,12 @@ json analyze_request(const json &req, gf_session *s)
         return out;
     }
     std::vector<an_line> lines;
-    const char *why = analyze_of(g, lines, s->ctx);
+    const char *why = nullptr;
+    try {
+        why = analyze_of(g, lines, s->ctx);
+    } catch (const std::runtime_error &) {
+        why = "the expression could not be analysed";
+    }
     json list = json::array();
     for (const an_line &l : lines) {
         const char *separator = l.sep == AN_OR ? " or "
