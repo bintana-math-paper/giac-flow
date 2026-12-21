@@ -11,7 +11,9 @@
 
 #include <chrono>
 #include <clocale>
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <thread>
 
@@ -91,6 +93,20 @@ int main()
     check(r["answer"] == "[6*x,15*x^2]", "an answer's integer products are folded", r);
     r = call(s, {{"op", "eval"}, {"expr", "propfrac(200/3)"}});
     check(r["answer"] == "66+2/3", "a form asked for is kept: propfrac(200/3)", r);
+    // A definite integral across a pole of tan(x/2), with parameters: Giac
+    // r70540 dropped the floor term of its antiderivative and answered 0,
+    // -0.6046 and -1.2096 (vendor/giac a3959385 keeps it).
+    const struct { const char *expr; double want; } across_pole[] = {
+        {"evalf(subst(integrate(1/(a+b*cos(x)),x,0,2*pi),[a=2,b=1]))", 3.62759872847},
+        {"evalf(subst(integrate(1/(a+b*cos(x)),x,0,3*pi/2),[a=2,b=1]))", 3.02299894039},
+        {"evalf(subst(integrate(1/(a+b*sin(x)),x,0,3*pi/2),[a=2,b=1]))", 2.41839915231},
+    };
+    for (const auto &t : across_pole) {
+        r = call(s, {{"op", "eval"}, {"expr", t.expr}});
+        const double got = std::strtod(r.value("answer", "").c_str(), nullptr);
+        check(r["ok"] == true && std::fabs(got - t.want) < 1e-9,
+              std::string("eval: ") + t.expr, r);
+    }
     r = call(s, {{"op", "eval"}, {"expr", "2.5+2.5"}, {"exact", false}});
     check(r["answer"] == "5.0", "exact false keeps the decimal", r);
     r = call(s, {{"op", "steps"}, {"expr", "diff(1.5*x^2,x)"}});

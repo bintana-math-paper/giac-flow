@@ -3,4 +3,5 @@
 # patch we carry, with a test and a plan to retire it upstream.
 src/giac/cpp/gen.cc
 src/giac/cpp/global.cc
+src/giac/cpp/intg.cc
 src/giac/headers/global.h
